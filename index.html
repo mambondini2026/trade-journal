@@ -216,6 +216,27 @@
   .card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;}
   .card-title{font-size:15px;margin:0;letter-spacing:-.01em;}
   .card-head h2{font-size:15px;margin:0;}
+  .form-head{align-items:flex-start;margin-bottom:0;}
+  .form-head h2{margin-bottom:2px;}
+  .form-toggle{
+    flex:0 0 auto;
+    min-height:40px;
+    padding:0 13px;
+    border-radius:10px;
+    border:1px solid rgba(45,212,191,.4);
+    background:rgba(45,212,191,.1);
+    color:var(--accent);
+    font-size:12.5px;
+    font-weight:800;
+    letter-spacing:.02em;
+    white-space:nowrap;
+  }
+  .form-toggle[aria-expanded="true"]{
+    border-color:var(--line);
+    background:var(--card2);
+    color:var(--muted);
+  }
+  #tradeForm{margin-top:12px;}
   .hint{font-size:11.5px;color:var(--muted);margin:0;line-height:1.4;}
   .field{margin-bottom:14px;}
   .field:last-child{margin-bottom:0;}
@@ -296,6 +317,20 @@
     background:rgba(248,113,113,.11);
     color:var(--red);
   }
+  .be-btn{
+    flex:0 0 auto;
+    min-height:48px;
+    padding:0 11px;
+    border-radius:12px;
+    border:1px solid var(--line);
+    background:var(--card2);
+    color:var(--muted);
+    font-size:12px;
+    font-weight:800;
+    white-space:nowrap;
+    font-variant-numeric:tabular-nums;
+  }
+  .be-btn:active{border-color:var(--accent);color:var(--accent);}
   .btn-primary{
     min-height:52px;
     border-radius:13px;
@@ -414,6 +449,19 @@
     font-variant-numeric:tabular-nums;
   }
   .chip:active{border-color:var(--accent);color:var(--accent);}
+  .chips.pair-chips{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:6px;
+  }
+  .pair-chips .chip{
+    width:100%;
+    min-width:0;
+    min-height:42px;
+    padding:0 3px;
+    font-size:11px;
+    letter-spacing:-.01em;
+  }
 
   /* Trade list */
   .list-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:18px 2px 8px;}
@@ -611,10 +659,21 @@
   tbody tr:last-child td{border-bottom:1px solid var(--line);}
   tfoot td{font-weight:800;border-bottom:0;padding-top:10px;}
   .setup-meta{margin:-4px 0 10px;}
+  .empty-cell{text-align:center !important;color:var(--muted);font-size:12px;padding:14px 4px;}
 
   /* Calendar */
   .cal-card{padding:12px;}
   .cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .month-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px;}
+  .mo-card{
+    min-width:0;
+    background:var(--card2);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:8px 9px 7px;
+  }
+  .mo-card .stat-label{font-size:9px;letter-spacing:.06em;margin-bottom:3px;}
+  .mo-card .stat-value{font-size:14px;}
   .cal-title-wrap{text-align:center;min-width:0;}
   .cal-title{font-size:16px;margin:0;letter-spacing:-.01em;}
   .cal-meta{font-size:11px;color:var(--muted);margin:2px 0 0;font-variant-numeric:tabular-nums;}
@@ -918,6 +977,9 @@
     .stat-value{font-size:14px;}
     .date-nav-btn{padding:0 8px;font-size:11px;}
   }
+  @media (min-width:440px){
+    .month-summary{grid-template-columns:repeat(4,minmax(0,1fr));}
+  }
   @media (min-width:520px){
     .overlay{align-items:center;}
     .sheet{border-radius:20px;}
@@ -1049,28 +1111,26 @@
       </section>
 
       <section class="card" id="formCard" aria-labelledby="formTitle">
-        <div class="card-head">
-          <h2 id="formTitle">Quick Log</h2>
-          <span class="hint" id="formHint">Saves to this day</span>
+        <div class="card-head form-head">
+          <div>
+            <h2 id="formTitle">Quick Log</h2>
+            <span class="hint" id="formHint">Saves to this day</span>
+          </div>
+          <button type="button" class="form-toggle" id="formToggleBtn" data-act="toggle-form" aria-expanded="false" aria-controls="tradeForm">+ Log Trade</button>
         </div>
-        <form id="tradeForm" novalidate autocomplete="off">
+        <form id="tradeForm" novalidate autocomplete="off" hidden>
           <div class="field">
             <label class="label" for="pairInput">Pair / Ticker</label>
             <input id="pairInput" name="pair" type="text" placeholder="EURUSD" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false">
             <div class="chip-group">
-              <span class="chip-label">Forex</span>
-              <div class="chips" role="group" aria-label="Forex quick pairs">
+              <span class="chip-label">Quick Pairs</span>
+              <div class="chips pair-chips" role="group" aria-label="Quick pairs">
                 <button type="button" class="chip" data-act="pair-chip" data-pair="EURUSD">EURUSD</button>
                 <button type="button" class="chip" data-act="pair-chip" data-pair="GBPUSD">GBPUSD</button>
                 <button type="button" class="chip" data-act="pair-chip" data-pair="AUDUSD">AUDUSD</button>
                 <button type="button" class="chip" data-act="pair-chip" data-pair="NZDUSD">NZDUSD</button>
                 <button type="button" class="chip" data-act="pair-chip" data-pair="EURJPY">EURJPY</button>
                 <button type="button" class="chip" data-act="pair-chip" data-pair="GBPJPY">GBPJPY</button>
-              </div>
-            </div>
-            <div class="chip-group">
-              <span class="chip-label">Indices, Metals &amp; Crypto</span>
-              <div class="chips" role="group" aria-label="Index, metal and crypto quick pairs">
                 <button type="button" class="chip" data-act="pair-chip" data-pair="US500">US500</button>
                 <button type="button" class="chip" data-act="pair-chip" data-pair="US100">US100</button>
                 <button type="button" class="chip" data-act="pair-chip" data-pair="XAUUSD">XAUUSD</button>
@@ -1120,8 +1180,9 @@
               <div class="input-wrap">
                 <input id="pnlInput" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off" spellcheck="false">
               </div>
+              <button type="button" class="be-btn" id="beBtn" data-act="be" aria-label="Set breakeven zero profit or loss">BE $0</button>
             </div>
-            <p class="field-hint">Tap the sign to log a loss without hunting for the minus key.</p>
+            <p class="field-hint">Tap the sign to log a loss without hunting for the minus key, or BE $0 for breakeven.</p>
           </div>
 
           <div class="field">
@@ -1181,6 +1242,22 @@
         </div>
       </section>
 
+      <section class="card" aria-labelledby="pairTitle">
+        <div class="card-head">
+          <h2 id="pairTitle">All-Time Performance by Pair</h2>
+        </div>
+        <p class="hint setup-meta" id="pairMeta">All time</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Pair</th><th>Trades</th><th>Win %</th><th>Net P&amp;L</th></tr>
+            </thead>
+            <tbody id="pairBody"></tbody>
+            <tfoot id="pairFoot"></tfoot>
+          </table>
+        </div>
+      </section>
+
       <section class="card backup" aria-labelledby="backupTitle">
         <div class="card-head">
           <h2 id="backupTitle">Backup &amp; Restore</h2>
@@ -1206,6 +1283,24 @@
           <button type="button" class="icon-btn" data-act="cal-next" aria-label="Next month">&rsaquo;</button>
         </div>
         <button type="button" class="btn-soft" style="width:100%;margin-top:10px" data-act="cal-today">This Month</button>
+        <div class="month-summary" id="monthSummary" aria-label="Monthly overview summary">
+          <div class="mo-card">
+            <span class="stat-label">Monthly Net P&amp;L</span>
+            <strong class="stat-value zero" id="moNet">$0.00</strong>
+          </div>
+          <div class="mo-card">
+            <span class="stat-label">Monthly Win Rate</span>
+            <strong class="stat-value" id="moWin">&mdash;</strong>
+          </div>
+          <div class="mo-card">
+            <span class="stat-label">Total Trades</span>
+            <strong class="stat-value" id="moTrades">0</strong>
+          </div>
+          <div class="mo-card">
+            <span class="stat-label">Green / Red Days</span>
+            <strong class="stat-value" id="moDays">0W / 0L</strong>
+          </div>
+        </div>
         <div class="cal-weekdays" aria-hidden="true">
           <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
         </div>
@@ -1382,6 +1477,7 @@
   var calMonth = '';
   var currentView = 'log';
   var editingId = null;
+  var formOpen = false;
   var formDir = 'Long';
   var formSetup = 'A';
   var pnlSign = 1;
@@ -2539,11 +2635,62 @@
       : 'All time \u00b7 no trades logged yet';
   }
 
+  function renderPairTable() {
+    if (!els.pairBody) return;
+    var groups = {};
+    for (var i = 0; i < trades.length; i++) {
+      var pair = String(trades[i].pair || '').trim() || '\u2014';
+      if (!groups[pair]) groups[pair] = [];
+      groups[pair].push(trades[i]);
+    }
+    var rows = [];
+    for (var key in groups) {
+      if (Object.prototype.hasOwnProperty.call(groups, key)) {
+        rows.push({ pair: key, stats: computeStats(groups[key]) });
+      }
+    }
+    rows.sort(function (a, b) {
+      if (b.stats.net !== a.stats.net) return b.stats.net - a.stats.net;
+      if (b.stats.total !== a.stats.total) return b.stats.total - a.stats.total;
+      return a.pair < b.pair ? -1 : a.pair > b.pair ? 1 : 0;
+    });
+
+    var html = '';
+    if (!rows.length) {
+      html = '<tr><td colspan="4" class="empty-cell">No trades logged yet</td></tr>';
+    } else {
+      for (i = 0; i < rows.length; i++) {
+        var r = rows[i];
+        html += '<tr>' +
+          '<td><strong>' + esc(r.pair) + '</strong></td>' +
+          '<td>' + r.stats.total + '</td>' +
+          '<td>' + esc(pctText(r.stats.winRate)) + '</td>' +
+          '<td class="' + pnlClass(r.stats.net) + '">' + esc(money(r.stats.net)) + '</td>' +
+        '</tr>';
+      }
+    }
+    els.pairBody.innerHTML = html;
+
+    var all = computeStats(trades);
+    els.pairFoot.innerHTML = '<tr>' +
+      '<td>All</td>' +
+      '<td>' + all.total + '</td>' +
+      '<td>' + esc(pctText(all.winRate)) + '</td>' +
+      '<td class="' + pnlClass(all.net) + '">' + esc(money(all.net)) + '</td>' +
+    '</tr>';
+    if (els.pairMeta) {
+      els.pairMeta.textContent = all.total
+        ? 'All time \u00b7 ' + rows.length + (rows.length === 1 ? ' pair' : ' pairs') + ' \u00b7 Net ' + money(all.net)
+        : 'All time \u00b7 no trades logged yet';
+    }
+  }
+
   function renderAll() {
     renderSummary();
     renderDate();
     renderList();
     renderSetupTable();
+    renderPairTable();
     renderCalendar();
     renderFormState();
   }
@@ -2573,6 +2720,9 @@
 
     var monthNet = 0;
     var monthCount = 0;
+    var monthTrades = [];
+    var greenDays = 0;
+    var redDays = 0;
     for (var d = 1; d <= days; d++) {
       var iso = y + '-' + pad(m + 1) + '-' + pad(d);
       var list = byDate[iso] || [];
@@ -2600,6 +2750,9 @@
       if (iso.slice(0, 7) === calMonth) {
         monthNet += net;
         monthCount += list.length;
+        if (net > 0) greenDays++;
+        else if (net < 0) redDays++;
+        for (j = 0; j < list.length; j++) monthTrades.push(list[j]);
       }
     }
 
@@ -2612,6 +2765,17 @@
     els.calMeta.textContent = monthCount
       ? money(round2(monthNet)) + ' net \u00b7 ' + monthCount + (monthCount === 1 ? ' trade' : ' trades')
       : 'No trades this month';
+
+    var ms = computeStats(monthTrades);
+    if (els.moNet) {
+      els.moNet.textContent = money(ms.net);
+      els.moNet.className = 'stat-value ' + pnlClass(ms.net);
+    }
+    if (els.moWin) els.moWin.textContent = pctText(ms.winRate);
+    if (els.moTrades) els.moTrades.textContent = String(ms.total);
+    if (els.moDays) {
+      els.moDays.innerHTML = '<span class="pos">' + greenDays + 'W</span> / <span class="neg">' + redDays + 'L</span>';
+    }
   }
 
   function renderFormState() {
@@ -2620,6 +2784,12 @@
     els.formHint.textContent = isEdit ? 'Updating saved trade' : 'Saves to this day';
     if (els.submitLabel) els.submitLabel.textContent = isEdit ? 'Update Trade' : 'Save Trade';
     els.cancelBtn.hidden = !isEdit;
+    if (els.tradeForm) els.tradeForm.hidden = !formOpen;
+    if (els.formToggleBtn) {
+      els.formToggleBtn.textContent = formOpen ? 'Hide' : '+ Log Trade';
+      els.formToggleBtn.setAttribute('aria-expanded', formOpen ? 'true' : 'false');
+    }
+    if (els.formCard) els.formCard.classList.toggle('is-open', formOpen);
 
     els.dirLong.classList.toggle('active', formDir === 'Long');
     els.dirShort.classList.toggle('active', formDir === 'Short');
@@ -2679,6 +2849,7 @@
   function startEdit(id) {
     var t = findTrade(id);
     if (!t) return;
+    formOpen = true;
     editingId = t.id;
     viewDate = t.date;
     formDir = t.dir;
@@ -2706,6 +2877,7 @@
 
   function cancelEdit(silent) {
     var wasEditing = !!editingId;
+    formOpen = false;
     resetForm();
     if (!silent && wasEditing) toast('Edit cancelled');
   }
@@ -2716,7 +2888,7 @@
       return;
     }
     var wasEditing = !!editingId;
-    if (wasEditing) resetForm();
+    if (wasEditing) { formOpen = false; resetForm(); }
     viewDate = iso;
     if (currentView === 'calendar') calMonth = iso.slice(0, 7);
     renderAll();
@@ -2741,7 +2913,7 @@
 
   function openDay(iso) {
     if (!parseISO(iso)) return;
-    if (editingId) resetForm();
+    if (editingId) { formOpen = false; resetForm(); }
     viewDate = iso;
     calMonth = iso.slice(0, 7);
     switchView('log');
@@ -2892,6 +3064,7 @@
     if (removeUrl && removeUrl !== nextUrl) await deleteScreenshotFile(removeUrl);
 
     editingId = null;
+    formOpen = false;
     resetForm();
     renderAll();
     toast(wasEditing ? 'Trade updated' : 'Trade saved', 'good');
@@ -3459,6 +3632,7 @@
     els.formCard = $('formCard');
     els.formTitle = $('formTitle');
     els.formHint = $('formHint');
+    els.formToggleBtn = $('formToggleBtn');
     els.tradeForm = $('tradeForm');
     els.pairInput = $('pairInput');
     els.dirLong = $('dirLong');
@@ -3484,8 +3658,15 @@
     els.setupBody = $('setupBody');
     els.setupFoot = $('setupFoot');
     els.setupMeta = $('setupMeta');
+    els.pairBody = $('pairBody');
+    els.pairFoot = $('pairFoot');
+    els.pairMeta = $('pairMeta');
     els.calTitle = $('calTitle');
     els.calMeta = $('calMeta');
+    els.moNet = $('moNet');
+    els.moWin = $('moWin');
+    els.moTrades = $('moTrades');
+    els.moDays = $('moDays');
     els.calGrid = $('calGrid');
     els.importFile = $('importFile');
     els.settingsModal = $('settingsModal');
@@ -3552,6 +3733,16 @@
         break;
       case 'sign':
         pnlSign = pnlSign < 0 ? 1 : -1;
+        renderFormState();
+        break;
+      case 'be':
+        pnlSign = 1;
+        els.pnlInput.value = '0.00';
+        hideFormError();
+        renderFormState();
+        break;
+      case 'toggle-form':
+        formOpen = !formOpen;
         renderFormState();
         break;
       case 'cancel-edit':
