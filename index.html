@@ -135,7 +135,7 @@
 
   .view-toggle{
     display:grid;
-    grid-template-columns:1fr 1fr;
+    grid-template-columns:repeat(3,1fr);
     gap:4px;
     margin-top:10px;
     padding:4px;
@@ -526,10 +526,23 @@
     background:rgba(255,255,255,.025);
     border:1px solid rgba(255,255,255,.04);
     font-size:12.5px;
+    line-height:1.55;
     color:#c6d3e1;
     white-space:pre-wrap;
     overflow-wrap:anywhere;
     word-break:break-word;
+  }
+  .note-chips{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+    margin-bottom:8px;
+  }
+  .note-chips .chip{
+    padding:0 10px;
+    min-height:48px;
+    font-size:12.5px;
+    font-weight:700;
   }
   .note-editor{
     margin-top:10px;
@@ -632,22 +645,75 @@
     background:#070b10;
   }
   .shot-preview .btn-soft{width:100%;}
-  .trade-actions{display:flex;gap:8px;margin-top:10px;}
+  .trade-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
   .trade-actions button{
-    flex:1;
+    flex:1 1 72px;
     min-height:48px;
+    padding:0 6px;
     border-radius:10px;
     border:1px solid var(--line);
     background:var(--card2);
     color:var(--muted);
-    font-size:12px;
+    font-size:11px;
     font-weight:700;
     letter-spacing:.03em;
     text-transform:uppercase;
+    line-height:1.2;
   }
   .trade-actions button:active{background:#141f2b;}
   .trade-actions button.danger{color:#fca5a5;border-color:rgba(248,113,113,.28);}
   .trade-actions button.note{color:var(--accent);border-color:rgba(45,212,191,.3);}
+
+  /* Review tab */
+  .review-controls .chips{gap:6px;}
+  .review-chip{font-size:12.5px;font-weight:700;}
+  .review-chip.active{
+    color:var(--accent);
+    border-color:rgba(45,212,191,.5);
+    background:rgba(45,212,191,.1);
+  }
+  .review-date{
+    font-size:10.5px;
+    font-weight:700;
+    letter-spacing:.07em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:6px;
+  }
+  .review-notes{
+    margin-top:10px;
+    padding:10px 12px;
+    font-size:13.5px;
+    line-height:1.6;
+    color:#dbe7f3;
+    background:rgba(255,255,255,.035);
+    border-color:rgba(255,255,255,.07);
+  }
+  .review-no-notes{
+    margin:10px 0 0;
+    padding:10px 12px;
+    border-radius:9px;
+    border:1px dashed var(--line);
+    background:rgba(255,255,255,.012);
+    font-size:12px;
+    color:#6f8499;
+    font-style:italic;
+  }
+  .note-modal-summary{
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:6px;
+    margin:8px 0 12px;
+    padding:10px 12px;
+    border-radius:11px;
+    border:1px solid var(--line);
+    background:var(--card2);
+    font-size:13px;
+    font-variant-numeric:tabular-nums;
+  }
+  .note-modal-summary .dot{opacity:.55;color:var(--muted);}
+  #noteModalText{min-height:120px;}
   .empty{
     border:1px dashed var(--line2);
     border-radius:14px;
@@ -1156,6 +1222,7 @@
     <div class="view-toggle" role="tablist" aria-label="Journal view">
       <button type="button" role="tab" id="tabLog" data-act="view" data-view="log" aria-selected="true" class="active">Log</button>
       <button type="button" role="tab" id="tabCal" data-act="view" data-view="calendar" aria-selected="false">Calendar</button>
+      <button type="button" role="tab" id="tabReview" data-act="view" data-view="review" aria-selected="false">Review</button>
     </div>
   </header>
 
@@ -1271,8 +1338,18 @@
           </div>
 
           <div class="field">
-            <label class="label" for="tradeNotes">Notes <span class="opt">(optional)</span></label>
-            <textarea id="tradeNotes" rows="3" maxlength="5000" placeholder="Setup confluence, emotions, execution notes..."></textarea>
+            <label class="label" for="notes-input">Notes <span class="opt">(optional)</span></label>
+            <div class="chips note-chips" role="group" aria-label="Confluence and mindset tags">
+              <button type="button" class="chip" data-act="note-chip" data-tag="+ SMT">+ SMT</button>
+              <button type="button" class="chip" data-act="note-chip" data-tag="+ Engulfing">+ Engulfing</button>
+              <button type="button" class="chip" data-act="note-chip" data-tag="+ FVG">+ FVG</button>
+              <button type="button" class="chip" data-act="note-chip" data-tag="+ Sweep">+ Sweep</button>
+              <button type="button" class="chip" data-act="note-chip" data-tag="+ Killzone">+ Killzone</button>
+              <button type="button" class="chip" data-act="note-chip" data-tag="+ Followed Plan">+ Followed Plan</button>
+              <button type="button" class="chip" data-act="note-chip" data-tag="+ Early Exit">+ Early Exit</button>
+              <button type="button" class="chip" data-act="note-chip" data-tag="+ FOMO">+ FOMO</button>
+            </div>
+            <textarea id="notes-input" rows="3" maxlength="5000" placeholder="Entry reason, trade management, lesson learned..."></textarea>
           </div>
 
           <div class="field">
@@ -1420,6 +1497,29 @@
         <p class="hint" style="margin-top:10px">Tap any day to jump back to its trade log.</p>
       </div>
     </section>
+
+    <section id="view-review" hidden aria-label="Trade review and notes">
+      <section class="card review-controls" aria-label="Review filters">
+        <div class="field">
+          <label class="label" for="reviewSearch">Search Trades</label>
+          <input id="reviewSearch" type="search" placeholder="Search notes or pair..." autocomplete="off" spellcheck="false">
+        </div>
+        <div class="chips" id="reviewFilters" role="group" aria-label="Filter trades">
+          <button type="button" class="chip review-chip active" data-act="review-filter" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="chip review-chip" data-act="review-filter" data-filter="notes" aria-pressed="false">With Notes</button>
+          <button type="button" class="chip review-chip" data-act="review-filter" data-filter="wins" aria-pressed="false">Wins</button>
+          <button type="button" class="chip review-chip" data-act="review-filter" data-filter="losses" aria-pressed="false">Losses</button>
+          <button type="button" class="chip review-chip" data-act="review-filter" data-filter="A+" aria-pressed="false">A+</button>
+          <button type="button" class="chip review-chip" data-act="review-filter" data-filter="A" aria-pressed="false">A</button>
+          <button type="button" class="chip review-chip" data-act="review-filter" data-filter="B" aria-pressed="false">B</button>
+        </div>
+      </section>
+      <div class="list-head">
+        <h2>Trade Study</h2>
+        <span class="count-pill" id="reviewCount">0 trades</span>
+      </div>
+      <section id="reviewFeed" aria-label="Review feed"></section>
+    </section>
   </main>
 
   <footer class="foot">
@@ -1484,6 +1584,21 @@
       <button type="button" class="btn-soft" data-act="import-merge" id="importMergeBtn">Merge</button>
       <button type="button" class="btn-danger" data-act="import-replace" id="importReplaceBtn">Replace</button>
       <button type="button" class="btn-soft full" data-act="import-cancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="noteModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle">
+    <h2 id="noteModalTitle">Quick Note</h2>
+    <div class="note-modal-summary" id="noteModalSummary"></div>
+    <p class="hint">Tap a tag to append it, or write your own note.</p>
+    <div class="chips note-chips" id="noteModalChips" role="group" aria-label="Confluence and mindset tags"></div>
+    <textarea id="noteModalText" rows="5" maxlength="5000" placeholder="Entry reason, trade management, lesson learned..."></textarea>
+    <p class="error" id="noteModalError" hidden></p>
+    <div class="modal-actions">
+      <button type="button" class="btn-soft" data-act="note-modal-cancel">Cancel</button>
+      <button type="button" class="btn-primary" id="noteModalSaveBtn" data-act="note-modal-save">Save Note</button>
     </div>
   </div>
 </div>
@@ -1579,6 +1694,7 @@
   var WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   var MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var SETUPS = ['A+', 'A', 'B'];
+  var NOTE_TAGS = ['+ SMT', '+ Engulfing', '+ FVG', '+ Sweep', '+ Killzone', '+ Followed Plan', '+ Early Exit', '+ FOMO'];
   var DEFAULT_SETTINGS = { maxTrades: 3, defaultRR: 3 };
 
   var trades = [];
@@ -1590,6 +1706,9 @@
   var editingId = null;
   var noteEditingId = null;
   var noteSaving = false;
+  var modalNoteId = null;
+  var reviewSearch = '';
+  var reviewFilter = 'all';
   var formOpen = false;
   var formDir = 'Long';
   var formSetup = 'A';
@@ -2395,6 +2514,13 @@
     return tradeObj;
   }
 
+  async function dbUpdateTradeNotes(id, notes) {
+    var client = requireClient();
+    var res = await client.from(TRADES_TABLE).update({ notes: notes || '' }).eq('id', id);
+    if (res.error) throw res.error;
+    return id;
+  }
+
   async function dbDeleteTrade(id) {
     var client = requireClient();
     var res = await client.from(TRADES_TABLE).delete().eq('id', id);
@@ -2842,12 +2968,90 @@
         renderTradeMedia(t) +
         '<div class="trade-actions">' +
           '<button type="button" data-act="edit" data-id="' + esc(t.id) + '">Edit</button>' +
-          '<button type="button" class="note" data-act="note-edit" data-id="' + esc(t.id) + '">Add/Edit Note</button>' +
+          '<button type="button" class="note" data-act="note-modal-open" data-id="' + esc(t.id) + '">\ud83d\udcdd Note</button>' +
+          '<button type="button" data-act="note-edit" data-id="' + esc(t.id) + '">Add/Edit Note</button>' +
           '<button type="button" class="danger" data-act="delete" data-id="' + esc(t.id) + '">Delete</button>' +
         '</div>' +
       '</article>';
     }
     els.tradeList.innerHTML = html;
+  }
+
+  function renderReview() {
+    if (!els.reviewFeed) return;
+    if (els.reviewFilters) {
+      var btns = els.reviewFilters.querySelectorAll('.review-chip');
+      for (var b = 0; b < btns.length; b++) {
+        var on = btns[b].getAttribute('data-filter') === reviewFilter;
+        btns[b].classList.toggle('active', on);
+        btns[b].setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    }
+
+    if (listLoading) {
+      if (els.reviewCount) els.reviewCount.textContent = 'Loading';
+      els.reviewFeed.innerHTML = '<div class="list-loading"><span class="spinner"></span> Loading trades\u2026</div>';
+      return;
+    }
+
+    var q = String(reviewSearch || '').trim().toLowerCase();
+    var filtered = [];
+    for (var i = 0; i < trades.length; i++) {
+      var t = trades[i];
+      if (reviewFilter === 'notes' && !(t.notes || '').trim()) continue;
+      if (reviewFilter === 'wins' && !(round2(t.pnl) > 0)) continue;
+      if (reviewFilter === 'losses' && !(round2(t.pnl) < 0)) continue;
+      if ((reviewFilter === 'A+' || reviewFilter === 'A' || reviewFilter === 'B') && t.setup !== reviewFilter) continue;
+      if (q) {
+        var hay = String(t.pair || '').toLowerCase() + '\n' + String(t.notes || '').toLowerCase();
+        if (hay.indexOf(q) === -1) continue;
+      }
+      filtered.push(t);
+    }
+    filtered.sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      var A = a.createdAt || '';
+      var B = b.createdAt || '';
+      if (A === B) return a.id < b.id ? 1 : -1;
+      return A < B ? 1 : -1;
+    });
+
+    if (els.reviewCount) {
+      els.reviewCount.textContent = filtered.length + (filtered.length === 1 ? ' trade' : ' trades');
+    }
+
+    if (!filtered.length) {
+      els.reviewFeed.innerHTML = trades.length
+        ? '<div class="empty"><strong>No matching trades</strong>Try a different search or filter.</div>'
+        : '<div class="empty"><strong>No trades logged yet</strong>Your trade study feed will appear here.</div>';
+      return;
+    }
+
+    var html = '';
+    for (i = 0; i < filtered.length; i++) {
+      var tr = filtered[i];
+      var dirCls = tr.dir === 'Short' ? 'short' : 'long';
+      html += '<article class="trade-card review-card">' +
+        '<div class="review-date">' + esc(friendlyDate(tr.date)) + '</div>' +
+        '<div class="trade-top">' +
+          '<div class="trade-id">' +
+            '<strong class="trade-pair">' + esc(tr.pair) + '</strong>' +
+            '<span class="dir-pill ' + dirCls + '">' + esc(tr.dir) + '</span>' +
+            '<span class="setup-badge ' + setupClass(tr.setup) + '">' + esc(tr.setup) + '</span>' +
+          '</div>' +
+          '<strong class="trade-pnl ' + pnlClass(tr.pnl) + '">' + esc(money(tr.pnl)) + '</strong>' +
+        '</div>' +
+        '<div class="trade-meta"><span>R:R ' + esc(rrText(tr.rr)) + '</span></div>' +
+        (tr.notes
+          ? '<p class="trade-notes review-notes">' + esc(tr.notes) + '</p>'
+          : '<p class="review-no-notes">No notes added yet</p>') +
+        renderTradeMedia(tr) +
+        '<div class="trade-actions">' +
+          '<button type="button" class="note" data-act="note-modal-open" data-id="' + esc(tr.id) + '">\ud83d\udcdd Note</button>' +
+        '</div>' +
+      '</article>';
+    }
+    els.reviewFeed.innerHTML = html;
   }
 
   function renderSetupTable() {
@@ -2933,6 +3137,7 @@
     renderSummary();
     renderDate();
     renderList();
+    renderReview();
     renderSetupTable();
     renderPairTable();
     renderCalendar();
@@ -3083,7 +3288,7 @@
     els.pairInput.value = '';
     els.rrInput.value = String(settings.defaultRR);
     els.pnlInput.value = '';
-    if (els.tradeNotes) els.tradeNotes.value = '';
+    if (els.notesInput) els.notesInput.value = '';
     els.chartUrlInput.value = '';
     try { els.screenshotInput.value = ''; } catch (e) {}
     renderScreenshotPreview();
@@ -3108,7 +3313,7 @@
     els.pairInput.value = t.pair;
     els.rrInput.value = String(t.rr > 0 ? t.rr : settings.defaultRR);
     els.pnlInput.value = t.pnl === 0 ? '0' : String(Math.abs(t.pnl));
-    if (els.tradeNotes) els.tradeNotes.value = t.notes || '';
+    if (els.notesInput) els.notesInput.value = t.notes || '';
     els.chartUrlInput.value = t.chartUrl || '';
     try { els.screenshotInput.value = ''; } catch (e) {}
     renderScreenshotPreview();
@@ -3145,18 +3350,24 @@
   }
 
   function switchView(v) {
-    currentView = v === 'calendar' ? 'calendar' : 'log';
+    currentView = v === 'calendar' ? 'calendar' : (v === 'review' ? 'review' : 'log');
     els.logView.hidden = currentView !== 'log';
     els.calendarView.hidden = currentView !== 'calendar';
+    if (els.reviewView) els.reviewView.hidden = currentView !== 'review';
     var logOn = currentView === 'log';
+    var calOn = currentView === 'calendar';
+    var revOn = currentView === 'review';
     els.tabLog.classList.toggle('active', logOn);
-    els.tabCal.classList.toggle('active', !logOn);
+    els.tabCal.classList.toggle('active', calOn);
+    if (els.tabReview) els.tabReview.classList.toggle('active', revOn);
     els.tabLog.setAttribute('aria-selected', logOn ? 'true' : 'false');
-    els.tabCal.setAttribute('aria-selected', logOn ? 'false' : 'true');
-    if (!logOn) {
+    els.tabCal.setAttribute('aria-selected', calOn ? 'true' : 'false');
+    if (els.tabReview) els.tabReview.setAttribute('aria-selected', revOn ? 'true' : 'false');
+    if (calOn) {
       calMonth = viewDate.slice(0, 7);
       renderCalendar();
     }
+    if (revOn) renderReview();
     try { window.scrollTo(0, 0); } catch (e) {}
   }
 
@@ -3215,7 +3426,7 @@
       return;
     }
     var pnl = round2(pnlSign * pnlAbs);
-    var notes = document.getElementById('tradeNotes')?.value.trim() || '';
+    var notes = document.getElementById('notes-input')?.value.trim() || '';
 
     var chartUrl = els.chartUrlInput.value.trim();
     if (chartUrl) {
@@ -3713,12 +3924,96 @@
     toast((mode === 'replace' ? 'Restored ' : 'Merged ') + parts.join(' and '), 'good');
   }
 
+  /* ---------- note chips & quick note modal ---------- */
+
+  function renderNoteModalChips() {
+    if (!els.noteModalChips) return;
+    var html = '';
+    for (var i = 0; i < NOTE_TAGS.length; i++) {
+      html += '<button type="button" class="chip" data-act="note-chip" data-target="noteModalText" data-tag="' + esc(NOTE_TAGS[i]) + '">' + esc(NOTE_TAGS[i]) + '</button>';
+    }
+    els.noteModalChips.innerHTML = html;
+  }
+
+  function appendNoteTag(ta, tag) {
+    if (!ta || !tag) return;
+    var cur = ta.value || '';
+    var trimmed = cur.trim();
+    if (!trimmed) {
+      ta.value = tag;
+    } else if (trimmed.indexOf(tag) === -1) {
+      ta.value = cur.replace(/\s+$/, '') + ' \u2022 ' + tag;
+    }
+    try { ta.focus(); } catch (e) {}
+    try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e2) {}
+  }
+
+  function openNoteModal(id) {
+    var t = findTrade(id);
+    if (!t || !els.noteModal) return;
+    modalNoteId = t.id;
+    if (els.noteModalSummary) {
+      var dirCls = t.dir === 'Short' ? 'short' : 'long';
+      els.noteModalSummary.innerHTML =
+        '<strong>' + esc(t.pair) + '</strong>' +
+        '<span class="dot">&middot;</span><span class="dir-pill ' + dirCls + '">' + esc(t.dir) + '</span>' +
+        '<span class="dot">&middot;</span><span class="setup-badge ' + setupClass(t.setup) + '">' + esc(t.setup) + '</span>' +
+        '<span class="dot">&middot;</span><strong class="' + pnlClass(t.pnl) + '">' + esc(money(t.pnl)) + '</strong>';
+    }
+    renderNoteModalChips();
+    if (els.noteModalText) els.noteModalText.value = t.notes || '';
+    setInlineError(els.noteModalError, '');
+    if (els.noteModalSaveBtn) els.noteModalSaveBtn.disabled = false;
+    openModal(els.noteModal);
+    setTimeout(function () {
+      if (!els.noteModalText) return;
+      try { els.noteModalText.focus({ preventScroll: true }); } catch (e) {}
+      try { els.noteModalText.setSelectionRange(els.noteModalText.value.length, els.noteModalText.value.length); } catch (e2) {}
+    }, 70);
+  }
+
+  function closeNoteModal() {
+    if (!els.noteModal || els.noteModal.hidden) return;
+    modalNoteId = null;
+    closeModal(els.noteModal);
+  }
+
+  async function saveModalNote() {
+    if (noteSaving || !modalNoteId) return;
+    var t = findTrade(modalNoteId);
+    if (!t) {
+      closeNoteModal();
+      return;
+    }
+    var newNotes = (els.noteModalText ? els.noteModalText.value.trim() : '').slice(0, MAX_NOTES);
+    setInlineError(els.noteModalError, '');
+    noteSaving = true;
+    if (els.noteModalSaveBtn) els.noteModalSaveBtn.disabled = true;
+    try {
+      await dbUpdateTradeNotes(t.id, newNotes);
+    } catch (err) {
+      noteSaving = false;
+      if (els.noteModalSaveBtn) els.noteModalSaveBtn.disabled = false;
+      setInlineError(els.noteModalError, 'Could not save note: ' + errText(err) + '.');
+      return;
+    }
+    noteSaving = false;
+    if (els.noteModalSaveBtn) els.noteModalSaveBtn.disabled = false;
+    t.notes = newNotes;
+    t.updatedAt = new Date().toISOString();
+    if (noteEditingId === t.id) noteEditingId = null;
+    closeNoteModal();
+    renderAll();
+    toast(newNotes ? 'Note saved' : 'Note cleared', 'good');
+  }
+
   /* ---------- modal helpers / toast ---------- */
 
   function syncModalOpenState() {
     var anyOpen = (els.authGate && !els.authGate.hidden) ||
       (els.settingsModal && !els.settingsModal.hidden) ||
       (els.importModal && !els.importModal.hidden) ||
+      (els.noteModal && !els.noteModal.hidden) ||
       (els.lightbox && !els.lightbox.hidden);
     document.body.classList.toggle('modal-open', !!anyOpen);
   }
@@ -3991,8 +4286,14 @@
     els.settingsBtn = $('settingsBtn');
     els.tabLog = $('tabLog');
     els.tabCal = $('tabCal');
+    els.tabReview = $('tabReview');
     els.logView = $('logView');
     els.calendarView = $('calendarView');
+    els.reviewView = $('view-review');
+    els.reviewSearch = $('reviewSearch');
+    els.reviewFilters = $('reviewFilters');
+    els.reviewFeed = $('reviewFeed');
+    els.reviewCount = $('reviewCount');
     els.summaryCard = $('summaryCard');
     els.statTrades = $('statTrades');
     els.statNet = $('statNet');
@@ -4012,7 +4313,7 @@
     els.rrInput = $('rrInput');
     els.pnlInput = $('pnlInput');
     els.signBtn = $('signBtn');
-    els.tradeNotes = $('tradeNotes');
+    els.notesInput = $('notes-input');
     els.chartUrlInput = $('chartUrlInput');
     els.screenshotInput = $('screenshotInput');
     els.attachScreenshotBtn = $('attachScreenshotBtn');
@@ -4061,6 +4362,12 @@
     els.importInfo = $('importInfo');
     els.importMergeBtn = $('importMergeBtn');
     els.importReplaceBtn = $('importReplaceBtn');
+    els.noteModal = $('noteModal');
+    els.noteModalSummary = $('noteModalSummary');
+    els.noteModalChips = $('noteModalChips');
+    els.noteModalText = $('noteModalText');
+    els.noteModalError = $('noteModalError');
+    els.noteModalSaveBtn = $('noteModalSaveBtn');
     els.lightbox = $('lightboxModal');
     els.lightboxBody = $('lightboxBody');
     els.lightboxImg = $('lightboxImg');
@@ -4142,6 +4449,22 @@
         break;
       case 'edit':
         startEdit(el.getAttribute('data-id'));
+        break;
+      case 'note-chip':
+        appendNoteTag($(el.getAttribute('data-target') || 'notes-input'), el.getAttribute('data-tag') || '');
+        break;
+      case 'note-modal-open':
+        openNoteModal(el.getAttribute('data-id'));
+        break;
+      case 'note-modal-cancel':
+        if (!noteSaving) closeNoteModal();
+        break;
+      case 'note-modal-save':
+        saveModalNote();
+        break;
+      case 'review-filter':
+        reviewFilter = el.getAttribute('data-filter') || 'all';
+        renderReview();
         break;
       case 'note-edit':
         startNoteEdit(el.getAttribute('data-id'));
@@ -4225,6 +4548,10 @@
         closeLightbox();
         return;
       }
+      if (els.noteModal && !els.noteModal.hidden) {
+        if (!noteSaving) closeNoteModal();
+        return;
+      }
       if (!els.settingsModal.hidden) {
         closeSettings();
         return;
@@ -4236,7 +4563,8 @@
     }
     if (key === 'Tab' || code === 9) {
       var modal = (els.lightbox && !els.lightbox.hidden) ? els.lightbox :
-        (!els.settingsModal.hidden ? els.settingsModal : (!els.importModal.hidden ? els.importModal : null));
+        ((els.noteModal && !els.noteModal.hidden) ? els.noteModal :
+          (!els.settingsModal.hidden ? els.settingsModal : (!els.importModal.hidden ? els.importModal : null)));
       if (!modal) return;
       var nodes = modal.querySelectorAll('button, input, [href], select, textarea');
       var list = [];
@@ -4297,6 +4625,19 @@
       });
     }
 
+    if (els.reviewSearch) {
+      els.reviewSearch.addEventListener('input', function () {
+        reviewSearch = this.value;
+        renderReview();
+      });
+    }
+
+    if (els.noteModal) {
+      els.noteModal.addEventListener('click', function (e) {
+        if (e.target === this && !noteSaving) closeNoteModal();
+      });
+    }
+
     els.screenshotInput.addEventListener('change', function () {
       var file = this.files && this.files[0];
       try { this.value = ''; } catch (e) {}
@@ -4321,6 +4662,7 @@
 
   async function init() {
     cacheEls();
+    renderNoteModalChips();
     loadReflections();
     settings = loadSettings();
     viewDate = todayISO();
