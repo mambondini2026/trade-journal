@@ -1,0 +1,3750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e13">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Trade Journal">
+<meta name="application-name" content="Trade Journal">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="Cloud-synced daily trade journal with discipline guardrails, a calendar heatmap and setup analytics.">
+<title>Trade Journal</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0e13'/%3E%3Crect x='12' y='36' width='8' height='16' rx='2' fill='%232dd4bf'/%3E%3Crect x='26' y='28' width='8' height='24' rx='2' fill='%234ade80'/%3E%3Crect x='40' y='20' width='8' height='32' rx='2' fill='%232dd4bf'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0a0e13;
+    --card:#121a23;
+    --card2:#0c1219;
+    --line:#223041;
+    --line2:#2b3a4d;
+    --text:#e9f0f7;
+    --muted:#8ea2b7;
+    --green:#4ade80;
+    --red:#f87171;
+    --amber:#fbbf24;
+    --gold:#fcd34d;
+    --blue:#93c5fd;
+    --accent:#2dd4bf;
+    --accent-ink:#04120f;
+    --shadow:0 12px 32px rgba(0,0,0,.22);
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+  body{
+    margin:0;
+    min-height:100vh;
+    padding:0 10px calc(28px + env(safe-area-inset-bottom));
+    display:flex;
+    justify-content:center;
+    color:var(--text);
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    font-size:15px;
+    line-height:1.45;
+    background:
+      radial-gradient(900px 500px at 50% -10%, #16232f 0%, #0a0e13 60%) no-repeat,
+      var(--bg);
+    -webkit-tap-highlight-color:transparent;
+    overflow-x:hidden;
+  }
+  body.modal-open{overflow:hidden;}
+  .app{width:100%;max-width:480px;min-width:0;}
+  button{
+    font:inherit;
+    color:inherit;
+    min-height:48px;
+    border:0;
+    background:none;
+    cursor:pointer;
+    -webkit-appearance:none;
+    appearance:none;
+    touch-action:manipulation;
+  }
+  input{
+    font:inherit;
+    font-size:16px;
+    min-height:48px;
+    width:100%;
+    color:var(--text);
+    background:var(--card2);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:0 12px;
+    -webkit-appearance:none;
+    appearance:none;
+  }
+  input::placeholder{color:#60748a;}
+  button:focus-visible,input:focus-visible{outline:2px solid #38bdf8;outline-offset:2px;}
+  [hidden]{display:none !important;}
+  .pos{color:var(--green) !important;}
+  .neg{color:var(--red) !important;}
+  .zero{color:var(--text) !important;}
+
+  /* Header */
+  .topbar{
+    position:sticky;
+    top:0;
+    z-index:40;
+    padding:calc(10px + env(safe-area-inset-top)) 0 10px;
+    margin-bottom:10px;
+    background:linear-gradient(180deg, rgba(10,14,19,.99) 0%, rgba(10,14,19,.94) 78%, rgba(10,14,19,0) 100%);
+    backdrop-filter:blur(10px);
+    -webkit-backdrop-filter:blur(10px);
+  }
+  .brand-row{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0;}
+  .logo{
+    width:42px;
+    height:42px;
+    border-radius:13px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:linear-gradient(145deg,#153433,#0d1a22);
+    border:1px solid rgba(45,212,191,.35);
+    box-shadow:0 6px 18px rgba(0,0,0,.25);
+    flex:0 0 auto;
+  }
+  .logo svg{width:24px;height:24px;display:block;}
+  .brand h1{font-size:18px;line-height:1.15;margin:0;letter-spacing:-.01em;}
+  .tagline{margin:2px 0 0;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);}
+  .icon-btn{
+    width:48px;
+    height:48px;
+    min-height:48px;
+    border-radius:13px;
+    border:1px solid var(--line);
+    background:var(--card2);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    color:var(--muted);
+    flex:0 0 auto;
+  }
+  .icon-btn svg{width:21px;height:21px;display:block;}
+  .icon-btn:active{background:#141f2b;}
+
+  .view-toggle{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:4px;
+    margin-top:10px;
+    padding:4px;
+    background:var(--card2);
+    border:1px solid var(--line);
+    border-radius:14px;
+  }
+  .view-toggle button{
+    min-height:48px;
+    border-radius:10px;
+    font-size:13px;
+    font-weight:700;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .view-toggle button.active{
+    color:var(--text);
+    background:linear-gradient(180deg,#1a2633,#141d27);
+    box-shadow:0 2px 8px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.04);
+  }
+
+  /* Summary */
+  .summary{
+    background:linear-gradient(165deg,#141e28 0%,#111922 100%);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:12px;
+    margin-bottom:12px;
+    box-shadow:var(--shadow);
+    transition:border-color .2s ease, box-shadow .2s ease;
+  }
+  .summary.limit-amber{border-color:rgba(251,191,36,.55);box-shadow:0 0 0 1px rgba(251,191,36,.12),var(--shadow);}
+  .summary.limit-red{border-color:rgba(248,113,113,.6);box-shadow:0 0 0 1px rgba(248,113,113,.15),var(--shadow);}
+  .summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;}
+  .stat{min-width:0;}
+  .stat-label{
+    display:block;
+    font-size:10px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:2px;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .stat-value{
+    display:block;
+    font-size:15px;
+    line-height:1.25;
+    font-variant-numeric:tabular-nums;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .summary.limit-amber #statTrades{color:var(--amber);}
+  .summary.limit-red #statTrades{color:var(--red);}
+  .limit-banner{
+    margin-top:10px;
+    border-radius:11px;
+    padding:9px 11px;
+    font-size:12.5px;
+    line-height:1.35;
+    display:flex;
+    flex-direction:column;
+    gap:1px;
+    border:1px solid transparent;
+  }
+  .limit-banner strong{font-size:12px;letter-spacing:.03em;text-transform:uppercase;}
+  .limit-banner.warn{background:rgba(251,191,36,.1);border-color:rgba(251,191,36,.35);color:#fcd34d;}
+  .limit-banner.hot{background:rgba(248,113,113,.1);border-color:rgba(248,113,113,.38);color:#fca5a5;}
+
+  /* Cards and fields */
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:14px;
+    margin-bottom:12px;
+    box-shadow:var(--shadow);
+    scroll-margin-top:96px;
+  }
+  .card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;}
+  .card-title{font-size:15px;margin:0;letter-spacing:-.01em;}
+  .card-head h2{font-size:15px;margin:0;}
+  .hint{font-size:11.5px;color:var(--muted);margin:0;line-height:1.4;}
+  .field{margin-bottom:14px;}
+  .field:last-child{margin-bottom:0;}
+  .label{
+    display:block;
+    font-size:11px;
+    font-weight:700;
+    letter-spacing:.07em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:6px;
+  }
+  .label .opt{font-weight:500;letter-spacing:0;text-transform:none;color:#6f8499;}
+  .field-hint{font-size:11px;color:#6f8499;margin:6px 0 0;line-height:1.35;}
+
+  /* Date */
+  .date-card{padding:12px;}
+  .date-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;}
+  .date-nav-btn{
+    min-height:48px;
+    padding:0 10px;
+    border-radius:11px;
+    border:1px solid var(--line);
+    background:var(--card2);
+    color:var(--muted);
+    font-size:12px;
+    font-weight:700;
+    white-space:nowrap;
+  }
+  .date-box{display:flex;flex-direction:column;gap:4px;min-width:0;}
+  .date-main{
+    text-align:center;
+    font-size:13.5px;
+    font-weight:700;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    letter-spacing:-.01em;
+  }
+  #dateInput{
+    text-align:center;
+    color-scheme:dark;
+    padding:0 8px;
+    font-variant-numeric:tabular-nums;
+  }
+  .today-btn{width:100%;margin-top:8px;min-height:48px;}
+
+  /* Inputs / buttons */
+  .input-row{display:flex;gap:8px;align-items:stretch;}
+  .input-row .input-wrap{flex:1;min-width:0;}
+  .input-wrap{position:relative;display:flex;align-items:center;min-width:0;}
+  .prefix{
+    position:absolute;
+    left:12px;
+    top:50%;
+    transform:translateY(-50%);
+    font-size:14px;
+    font-weight:700;
+    color:var(--muted);
+    pointer-events:none;
+    z-index:1;
+  }
+  .with-prefix{padding-left:42px;}
+  .sign-btn{
+    flex:0 0 66px;
+    min-height:48px;
+    border-radius:12px;
+    border:1px solid rgba(74,222,128,.4);
+    background:rgba(74,222,128,.1);
+    color:var(--green);
+    font-size:21px;
+    font-weight:800;
+    line-height:1;
+    font-variant-numeric:tabular-nums;
+  }
+  .sign-btn.negative{
+    border-color:rgba(248,113,113,.45);
+    background:rgba(248,113,113,.11);
+    color:var(--red);
+  }
+  .btn-primary{
+    min-height:52px;
+    border-radius:13px;
+    background:linear-gradient(140deg,#34e0c8,#20b7a4);
+    color:var(--accent-ink);
+    font-size:15px;
+    font-weight:800;
+    letter-spacing:.01em;
+    padding:0 18px;
+    box-shadow:0 8px 22px rgba(45,212,191,.18);
+    flex:1;
+  }
+  .btn-primary:active{transform:translateY(1px);}
+  .btn-soft{
+    min-height:48px;
+    border-radius:12px;
+    border:1px solid var(--line);
+    background:var(--card2);
+    color:var(--text);
+    font-size:13px;
+    font-weight:600;
+    padding:0 12px;
+  }
+  .btn-soft:active{background:#141f2b;}
+  .btn-danger{
+    min-height:48px;
+    border-radius:12px;
+    border:1px solid rgba(248,113,113,.4);
+    background:rgba(248,113,113,.1);
+    color:#fca5a5;
+    font-size:13px;
+    font-weight:700;
+    padding:0 12px;
+  }
+  .actions-row{display:flex;gap:8px;align-items:stretch;margin-top:4px;}
+  .error{
+    margin:0 0 10px;
+    padding:9px 11px;
+    border-radius:10px;
+    border:1px solid rgba(248,113,113,.4);
+    background:rgba(248,113,113,.1);
+    color:#fca5a5;
+    font-size:12.5px;
+  }
+
+  /* Direction / setup */
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+  .seg button{
+    min-height:48px;
+    border-radius:12px;
+    border:1px solid var(--line);
+    background:var(--card2);
+    color:var(--muted);
+    font-size:14px;
+    font-weight:700;
+  }
+  .seg button.active.dir-long{
+    color:var(--green);
+    border-color:rgba(74,222,128,.5);
+    background:rgba(74,222,128,.1);
+  }
+  .seg button.active.dir-short{
+    color:var(--red);
+    border-color:rgba(248,113,113,.5);
+    background:rgba(248,113,113,.1);
+  }
+  .setups{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+  .setup{
+    min-height:54px;
+    border-radius:14px;
+    border:1px solid var(--line);
+    background:var(--card2);
+    color:var(--muted);
+    font-size:18px;
+    font-weight:800;
+    letter-spacing:.02em;
+  }
+  .setup.active[data-setup="A+"]{
+    color:var(--gold);
+    border-color:rgba(252,211,77,.55);
+    background:rgba(252,211,77,.1);
+    box-shadow:inset 0 0 18px rgba(252,211,77,.06);
+  }
+  .setup.active[data-setup="A"]{
+    color:var(--accent);
+    border-color:rgba(45,212,191,.55);
+    background:rgba(45,212,191,.1);
+    box-shadow:inset 0 0 18px rgba(45,212,191,.06);
+  }
+  .setup.active[data-setup="B"]{
+    color:var(--blue);
+    border-color:rgba(147,197,253,.5);
+    background:rgba(147,197,253,.09);
+  }
+
+  /* Chips */
+  .chip-group{margin-top:10px;}
+  .chip-label{
+    display:block;
+    font-size:10px;
+    letter-spacing:.09em;
+    text-transform:uppercase;
+    color:#6f8499;
+    margin-bottom:6px;
+  }
+  .chips{display:flex;flex-wrap:wrap;gap:6px;}
+  .chip{
+    min-height:48px;
+    padding:0 12px;
+    border-radius:10px;
+    border:1px solid var(--line);
+    background:var(--card2);
+    color:var(--text);
+    font-size:13px;
+    font-weight:600;
+    font-variant-numeric:tabular-nums;
+  }
+  .chip:active{border-color:var(--accent);color:var(--accent);}
+
+  /* Trade list */
+  .list-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:18px 2px 8px;}
+  .list-head h2{font-size:15px;margin:0;}
+  .count-pill{
+    font-size:11px;
+    color:var(--muted);
+    border:1px solid var(--line);
+    border-radius:999px;
+    padding:4px 10px;
+    white-space:nowrap;
+    font-variant-numeric:tabular-nums;
+  }
+  .trade-card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:12px;
+    margin-bottom:8px;
+    box-shadow:0 6px 18px rgba(0,0,0,.14);
+  }
+  .trade-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;}
+  .trade-id{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0;}
+  .trade-pair{font-size:15px;letter-spacing:.02em;font-variant-numeric:tabular-nums;}
+  .dir-pill{
+    font-size:10px;
+    font-weight:700;
+    padding:2px 7px;
+    border-radius:999px;
+    border:1px solid transparent;
+    text-transform:uppercase;
+    letter-spacing:.05em;
+  }
+  .dir-pill.long{color:var(--green);background:rgba(74,222,128,.1);border-color:rgba(74,222,128,.3);}
+  .dir-pill.short{color:var(--red);background:rgba(248,113,113,.1);border-color:rgba(248,113,113,.3);}
+  .setup-badge{
+    display:inline-block;
+    font-size:10px;
+    font-weight:800;
+    padding:2px 7px;
+    border-radius:7px;
+    border:1px solid transparent;
+    line-height:1.5;
+    white-space:nowrap;
+  }
+  .setup-aplus{color:var(--gold);background:rgba(252,211,77,.1);border-color:rgba(252,211,77,.32);}
+  .setup-a{color:var(--accent);background:rgba(45,212,191,.1);border-color:rgba(45,212,191,.32);}
+  .setup-b{color:var(--blue);background:rgba(147,197,253,.09);border-color:rgba(147,197,253,.28);}
+  .trade-pnl{font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;flex:0 0 auto;}
+  .trade-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;}
+  .dot{opacity:.55;}
+  .trade-notes{
+    margin:8px 0 0;
+    padding:8px 10px;
+    border-radius:9px;
+    background:rgba(255,255,255,.025);
+    border:1px solid rgba(255,255,255,.04);
+    font-size:12.5px;
+    color:#c6d3e1;
+    overflow-wrap:anywhere;
+    word-break:break-word;
+  }
+  .trade-media{display:flex;flex-direction:column;gap:8px;margin-top:10px;}
+  .chart-link{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:48px;
+    padding:0 14px;
+    border-radius:11px;
+    border:1px solid rgba(45,212,191,.4);
+    background:rgba(45,212,191,.08);
+    color:var(--accent);
+    font-size:13px;
+    font-weight:700;
+    letter-spacing:.01em;
+    text-decoration:none;
+  }
+  .chart-link:active{background:rgba(45,212,191,.16);}
+  .shot-thumb{
+    position:relative;
+    display:block;
+    width:100%;
+    min-height:48px;
+    padding:0;
+    border-radius:11px;
+    overflow:hidden;
+    border:1px solid var(--line);
+    background:var(--card2);
+    line-height:0;
+  }
+  .shot-thumb:active{border-color:var(--accent);}
+  .shot-thumb img{
+    display:block;
+    width:100%;
+    max-height:190px;
+    object-fit:cover;
+    object-position:center top;
+  }
+  .shot-zoom{
+    position:absolute;
+    right:8px;
+    bottom:8px;
+    padding:4px 8px;
+    border-radius:999px;
+    border:1px solid rgba(255,255,255,.12);
+    background:rgba(4,8,12,.78);
+    color:#dbe7f3;
+    font-size:10px;
+    font-weight:700;
+    letter-spacing:.04em;
+    line-height:1.2;
+    text-transform:uppercase;
+    pointer-events:none;
+  }
+  .attach-btn{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    width:100%;
+    min-height:48px;
+    padding:0 14px;
+    border-radius:12px;
+    border:1px dashed var(--line2);
+    background:var(--card2);
+    color:var(--text);
+    font-size:13px;
+    font-weight:700;
+    letter-spacing:.01em;
+  }
+  .attach-btn:active{background:#141f2b;border-color:var(--accent);color:var(--accent);}
+  .shot-preview{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    margin-top:8px;
+    padding:8px;
+    border-radius:12px;
+    border:1px solid var(--line);
+    background:var(--card2);
+  }
+  .shot-preview img{
+    display:block;
+    width:100%;
+    max-height:200px;
+    object-fit:contain;
+    border-radius:8px;
+    border:1px solid rgba(255,255,255,.05);
+    background:#070b10;
+  }
+  .shot-preview .btn-soft{width:100%;}
+  .trade-actions{display:flex;gap:8px;margin-top:10px;}
+  .trade-actions button{
+    flex:1;
+    min-height:48px;
+    border-radius:10px;
+    border:1px solid var(--line);
+    background:var(--card2);
+    color:var(--muted);
+    font-size:12px;
+    font-weight:700;
+    letter-spacing:.03em;
+    text-transform:uppercase;
+  }
+  .trade-actions button:active{background:#141f2b;}
+  .trade-actions button.danger{color:#fca5a5;border-color:rgba(248,113,113,.28);}
+  .empty{
+    border:1px dashed var(--line2);
+    border-radius:14px;
+    padding:22px 16px;
+    text-align:center;
+    color:var(--muted);
+    font-size:13px;
+    background:rgba(255,255,255,.012);
+  }
+  .empty strong{display:block;color:var(--text);font-size:14px;margin-bottom:4px;}
+
+  /* Setup table */
+  .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -4px;}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums;}
+  th{
+    font-size:9.5px;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:.05em;
+    color:var(--muted);
+    text-align:right;
+    padding:7px 4px;
+    border-bottom:1px solid var(--line);
+    white-space:nowrap;
+  }
+  th:first-child,td:first-child{text-align:left;}
+  td{padding:10px 4px;text-align:right;border-bottom:1px solid rgba(34,48,65,.55);white-space:nowrap;}
+  tbody tr:last-child td{border-bottom:1px solid var(--line);}
+  tfoot td{font-weight:800;border-bottom:0;padding-top:10px;}
+  .setup-meta{margin:-4px 0 10px;}
+
+  /* Calendar */
+  .cal-card{padding:12px;}
+  .cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .cal-title-wrap{text-align:center;min-width:0;}
+  .cal-title{font-size:16px;margin:0;letter-spacing:-.01em;}
+  .cal-meta{font-size:11px;color:var(--muted);margin:2px 0 0;font-variant-numeric:tabular-nums;}
+  .cal-weekdays{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:10px 0 5px;}
+  .cal-weekdays span{text-align:center;font-size:9.5px;font-weight:700;color:#6f8499;text-transform:uppercase;letter-spacing:.04em;}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;}
+  .cal-cell{
+    min-height:62px;
+    border-radius:9px;
+    border:1px solid transparent;
+    background:var(--card2);
+    padding:4px 1px 3px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:flex-start;
+    gap:1px;
+    color:var(--muted);
+    line-height:1.1;
+    overflow:hidden;
+  }
+  .cal-cell.is-out{background:transparent;border:0;pointer-events:none;min-height:62px;}
+  .cal-cell .cal-d{font-size:11.5px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;}
+  .cal-cell .cal-p{font-size:9px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .cal-cell .cal-c{font-size:8.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .cal-cell.profit{background:rgba(74,222,128,.13);border-color:rgba(74,222,128,.28);}
+  .cal-cell.profit .cal-p{color:var(--green);}
+  .cal-cell.loss{background:rgba(248,113,113,.13);border-color:rgba(248,113,113,.28);}
+  .cal-cell.loss .cal-p{color:var(--red);}
+  .cal-cell.flat{background:rgba(147,197,253,.07);border-color:rgba(147,197,253,.22);}
+  .cal-cell.today{box-shadow:inset 0 0 0 1px var(--accent);}
+  .cal-cell.selected{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent),0 0 0 2px rgba(45,212,191,.14);}
+  .cal-cell.future{opacity:.55;}
+  .cal-cell:active{transform:scale(.97);}
+  .cal-legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;font-size:10.5px;color:var(--muted);}
+  .cal-legend span{display:inline-flex;align-items:center;gap:5px;}
+  .cal-legend i{width:9px;height:9px;border-radius:3px;display:inline-block;}
+
+  /* Backup */
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .import-btn{width:100%;margin-top:8px;}
+  .backup .hint{margin-top:8px;}
+  .foot{text-align:center;font-size:10.5px;color:#60748a;margin:16px 0 4px;line-height:1.6;}
+
+  /* Modal */
+  .overlay{
+    position:fixed;
+    inset:0;
+    z-index:80;
+    display:flex;
+    align-items:flex-end;
+    justify-content:center;
+    padding:10px;
+    padding-bottom:calc(10px + env(safe-area-inset-bottom));
+    background:rgba(3,6,10,.72);
+    backdrop-filter:blur(5px);
+    -webkit-backdrop-filter:blur(5px);
+  }
+  .sheet{
+    width:100%;
+    max-width:460px;
+    max-height:calc(100vh - 24px);
+    overflow-y:auto;
+    -webkit-overflow-scrolling:touch;
+    background:linear-gradient(170deg,#141d27,#0f161e);
+    border:1px solid var(--line2);
+    border-radius:20px;
+    padding:18px;
+    box-shadow:0 24px 70px rgba(0,0,0,.65);
+  }
+  .sheet h2{font-size:18px;margin:0 0 4px;letter-spacing:-.01em;}
+  .sheet .hint{margin-bottom:14px;}
+  .modal-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px;}
+  .modal-actions .full{grid-column:1 / -1;}
+  .pwa-note{
+    margin-top:14px;
+    padding-top:12px;
+    border-top:1px solid var(--line);
+    font-size:10.5px;
+    color:#6f8499;
+    line-height:1.5;
+  }
+
+  /* Lightbox */
+  .lightbox{
+    position:fixed;
+    inset:0;
+    z-index:120;
+    display:flex;
+    flex-direction:column;
+    background:#05080c;
+  }
+  .lightbox-bar{
+    flex:0 0 auto;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    padding:calc(8px + env(safe-area-inset-top)) 12px 8px;
+    background:rgba(10,14,19,.96);
+    border-bottom:1px solid var(--line);
+  }
+  .lightbox-heading{display:flex;flex-direction:column;gap:1px;min-width:0;}
+  .lightbox-heading strong{
+    font-size:13px;
+    letter-spacing:.01em;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .lightbox-tip{font-size:10.5px;color:var(--muted);}
+  .lightbox-close{
+    min-height:48px;
+    padding:0 16px;
+    border-radius:11px;
+    border:1px solid var(--line2);
+    background:var(--card2);
+    color:var(--text);
+    font-size:13px;
+    font-weight:700;
+    flex:0 0 auto;
+  }
+  .lightbox-close:active{background:#141f2b;}
+  .lightbox-body{
+    flex:1 1 auto;
+    min-height:0;
+    overflow:auto;
+    -webkit-overflow-scrolling:touch;
+    display:flex;
+    padding:8px 8px calc(14px + env(safe-area-inset-bottom));
+    background:#05080c;
+  }
+  .lightbox-img{
+    display:block;
+    margin:auto;
+    max-width:100%;
+    max-height:100%;
+    width:auto;
+    height:auto;
+    border-radius:5px;
+    background:#0a0e13;
+    cursor:zoom-in;
+    -webkit-user-select:none;
+    user-select:none;
+    -webkit-touch-callout:none;
+  }
+  .lightbox-img.zoomed{
+    max-width:none;
+    max-height:none;
+    width:auto;
+    height:auto;
+    cursor:zoom-out;
+  }
+
+  /* Toast */
+  .toast{
+    position:fixed;
+    left:50%;
+    bottom:calc(18px + env(safe-area-inset-bottom));
+    transform:translate(-50%,18px);
+    z-index:100;
+    max-width:min(440px,calc(100vw - 24px));
+    padding:12px 16px;
+    border-radius:12px;
+    background:#1b2634;
+    border:1px solid var(--line2);
+    color:var(--text);
+    font-size:13px;
+    line-height:1.35;
+    box-shadow:0 14px 40px rgba(0,0,0,.45);
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .18s ease,transform .18s ease;
+    text-align:center;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+  .toast.good{border-color:rgba(74,222,128,.45);color:#bbf7d0;}
+  .toast.bad{border-color:rgba(248,113,113,.5);color:#fecaca;}
+
+  /* Loading */
+  .spinner{
+    display:inline-block;
+    width:16px;
+    height:16px;
+    flex:0 0 auto;
+    border-radius:50%;
+    border:2px solid rgba(233,240,247,.22);
+    border-top-color:currentColor;
+    animation:spin .7s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .btn-primary{display:flex;align-items:center;justify-content:center;gap:8px;}
+  .btn-primary[disabled]{opacity:.7;box-shadow:none;cursor:default;}
+  .btn-primary[disabled]:active{transform:none;}
+  .btn-primary .spinner{border-top-color:var(--accent-ink);border-color:rgba(4,18,15,.25);border-top-color:#04120f;}
+  .list-loading{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:9px;
+    padding:22px 12px;
+    border:1px dashed var(--line2);
+    border-radius:14px;
+    background:rgba(255,255,255,.012);
+    color:var(--muted);
+    font-size:12.5px;
+  }
+  .shot-meta{font-size:11px;color:#6f8499;margin:0;text-align:center;overflow-wrap:anywhere;}
+
+  /* Cloud account / connection */
+  .account-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    padding:10px 12px;
+    border-radius:11px;
+    border:1px solid var(--line);
+    background:var(--card2);
+    min-height:48px;
+  }
+  .account-email{font-size:12.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .account-pill{
+    flex:0 0 auto;
+    font-size:10px;
+    font-weight:700;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    color:var(--accent);
+    border:1px solid rgba(45,212,191,.35);
+    background:rgba(45,212,191,.1);
+    border-radius:999px;
+    padding:3px 8px;
+    white-space:nowrap;
+  }
+  .conn{
+    margin-top:12px;
+    padding:0 12px;
+    border:1px solid var(--line);
+    border-radius:12px;
+    background:var(--card2);
+  }
+  .conn>summary{
+    cursor:pointer;
+    list-style:none;
+    min-height:48px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    font-size:11px;
+    font-weight:700;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .conn>summary::-webkit-details-marker{display:none;}
+  .conn>summary::after{content:'+';font-size:17px;line-height:1;color:var(--muted);}
+  .conn[open]>summary::after{content:'\2212';}
+  .conn[open]{padding-bottom:12px;}
+  .conn .hint{margin:0 0 10px;}
+  .conn .field{margin-bottom:10px;}
+  .conn .btn-soft{width:100%;}
+
+  /* Auth gate */
+  .auth-gate{
+    position:fixed;
+    inset:0;
+    z-index:150;
+    overflow-y:auto;
+    -webkit-overflow-scrolling:touch;
+    padding:0 14px calc(28px + env(safe-area-inset-bottom));
+    background:
+      radial-gradient(900px 500px at 50% -10%, #16232f 0%, #0a0e13 62%) no-repeat,
+      var(--bg);
+  }
+  .auth-box{
+    width:100%;
+    max-width:400px;
+    margin:0 auto;
+    padding-top:calc(7vh + env(safe-area-inset-top));
+  }
+  .auth-brand{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;margin-bottom:18px;}
+  .auth-brand .logo{width:54px;height:54px;border-radius:16px;}
+  .auth-brand .logo svg{width:30px;height:30px;}
+  .auth-brand h1{font-size:20px;margin:0;letter-spacing:-.01em;}
+  .auth-brand p{margin:0;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);}
+  .auth-card{
+    background:linear-gradient(170deg,#141d27,#0f161e);
+    border:1px solid var(--line);
+    border-radius:18px;
+    padding:16px;
+    box-shadow:var(--shadow);
+  }
+  .auth-card .field:last-of-type{margin-bottom:12px;}
+  .auth-submit{width:100%;}
+  .auth-foot{text-align:center;font-size:10.5px;color:#60748a;margin:14px 0 0;line-height:1.55;}
+
+  @media (max-width:360px){
+    .summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+    .stat-value{font-size:14px;}
+    .date-nav-btn{padding:0 8px;font-size:11px;}
+  }
+  @media (min-width:520px){
+    .overlay{align-items:center;}
+    .sheet{border-radius:20px;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none !important;transition:none !important;scroll-behavior:auto !important;}
+  }
+</style>
+</head>
+<body>
+<div class="auth-gate" id="authGate">
+  <div class="auth-box">
+    <div class="auth-brand">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="3" y="12" width="3.4" height="8" rx="1" fill="#2dd4bf"/>
+          <rect x="8.4" y="8.5" width="3.4" height="11.5" rx="1" fill="#4ade80"/>
+          <rect x="13.8" y="5" width="3.4" height="15" rx="1" fill="#2dd4bf"/>
+          <path d="M3 9.5L8.2 6.2L13.4 7.6L20.6 2.6" stroke="#e9f0f7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M17.1 2.4H20.8V6.1" stroke="#e9f0f7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <h1>Trade Journal</h1>
+      <p>Discipline &middot; Process &middot; Edge</p>
+    </div>
+
+    <div class="auth-card">
+      <form id="loginForm" novalidate autocomplete="on">
+        <div class="field">
+          <label class="label" for="loginEmail">Email</label>
+          <input id="loginEmail" type="email" name="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="you@example.com">
+        </div>
+        <div class="field">
+          <label class="label" for="loginPassword">Password</label>
+          <input id="loginPassword" type="password" name="password" autocomplete="current-password" placeholder="Your password">
+        </div>
+        <p class="error" id="loginError" hidden></p>
+        <button type="submit" class="btn-primary auth-submit" id="loginBtn">
+          <span id="loginLabel">Sign In</span>
+          <span class="spinner" id="loginSpin" hidden aria-hidden="true"></span>
+        </button>
+      </form>
+
+      <details class="conn" id="connBox">
+        <summary>Connection settings</summary>
+        <p class="hint">Paste the Project URL and anon public key from Supabase &rarr; Project Settings &rarr; API. Saved in this browser only.</p>
+        <div class="field">
+          <label class="label" for="loginUrlInput">Supabase Project URL</label>
+          <input id="loginUrlInput" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://your-project.supabase.co">
+        </div>
+        <div class="field">
+          <label class="label" for="loginKeyInput">Anon public key</label>
+          <input id="loginKeyInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="eyJhbGciOiJIUzI1NiIs...">
+        </div>
+        <p class="error" id="loginCfgError" hidden></p>
+        <button type="button" class="btn-soft" data-act="save-config-login">Save Connection</button>
+      </details>
+
+      <p class="auth-foot">Trades are private to your account. Row-Level Security keeps every row and screenshot tied to your user id.</p>
+    </div>
+  </div>
+</div>
+
+<div class="app">
+  <header class="topbar">
+    <div class="brand-row">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="3" y="12" width="3.4" height="8" rx="1" fill="#2dd4bf"/>
+            <rect x="8.4" y="8.5" width="3.4" height="11.5" rx="1" fill="#4ade80"/>
+            <rect x="13.8" y="5" width="3.4" height="15" rx="1" fill="#2dd4bf"/>
+            <path d="M3 9.5L8.2 6.2L13.4 7.6L20.6 2.6" stroke="#e9f0f7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M17.1 2.4H20.8V6.1" stroke="#e9f0f7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <div>
+          <h1>Trade Journal</h1>
+          <p class="tagline">Discipline &middot; Process &middot; Edge</p>
+        </div>
+      </div>
+      <button type="button" class="icon-btn" id="settingsBtn" data-act="settings-open" aria-label="Open settings" title="Settings">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z" stroke="currentColor" stroke-width="1.7"/>
+          <path d="M19.4 13.6a7.9 7.9 0 0 0 0-3.2l1.8-1.4-1.8-3.1-2.2.9a8 8 0 0 0-2.8-1.6L14 2.8h-4l-.4 2.4a8 8 0 0 0-2.8 1.6l-2.2-.9-1.8 3.1 1.8 1.4a7.9 7.9 0 0 0 0 3.2l-1.8 1.4 1.8 3.1 2.2-.9a8 8 0 0 0 2.8 1.6l.4 2.4h4l.4-2.4a8 8 0 0 0 2.8-1.6l2.2.9 1.8-3.1-1.8-1.4Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+    <div class="view-toggle" role="tablist" aria-label="Journal view">
+      <button type="button" role="tab" id="tabLog" data-act="view" data-view="log" aria-selected="true" class="active">Log</button>
+      <button type="button" role="tab" id="tabCal" data-act="view" data-view="calendar" aria-selected="false">Calendar</button>
+    </div>
+  </header>
+
+  <section class="summary" id="summaryCard" aria-label="Summary for the selected day">
+    <div class="summary-grid">
+      <div class="stat">
+        <span class="stat-label">Trades</span>
+        <strong class="stat-value zero" id="statTrades">0 / 3</strong>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Net P&amp;L</span>
+        <strong class="stat-value zero" id="statNet">$0.00</strong>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Win Rate</span>
+        <strong class="stat-value" id="statWin">&mdash;</strong>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Average R:R</span>
+        <strong class="stat-value" id="statRR">&mdash;</strong>
+      </div>
+    </div>
+    <div class="limit-banner" id="limitBanner" hidden></div>
+  </section>
+
+  <main>
+    <section id="logView" aria-label="Trade log">
+      <section class="card date-card" aria-label="Choose a date">
+        <div class="date-row">
+          <button type="button" class="date-nav-btn" data-act="prev-day" aria-label="Previous day">&lsaquo; Prev</button>
+          <div class="date-box">
+            <span class="date-main" id="dateMain">&mdash;</span>
+            <input type="date" id="dateInput" aria-label="Selected date">
+          </div>
+          <button type="button" class="date-nav-btn" data-act="next-day" aria-label="Next day">Next &rsaquo;</button>
+        </div>
+        <button type="button" class="btn-soft today-btn" data-act="today">Jump to Today</button>
+      </section>
+
+      <section class="card" id="formCard" aria-labelledby="formTitle">
+        <div class="card-head">
+          <h2 id="formTitle">Quick Log</h2>
+          <span class="hint" id="formHint">Saves to this day</span>
+        </div>
+        <form id="tradeForm" novalidate autocomplete="off">
+          <div class="field">
+            <label class="label" for="pairInput">Pair / Ticker</label>
+            <input id="pairInput" name="pair" type="text" placeholder="EURUSD" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false">
+            <div class="chip-group">
+              <span class="chip-label">Forex</span>
+              <div class="chips" role="group" aria-label="Forex quick pairs">
+                <button type="button" class="chip" data-act="pair-chip" data-pair="EURUSD">EURUSD</button>
+                <button type="button" class="chip" data-act="pair-chip" data-pair="GBPUSD">GBPUSD</button>
+                <button type="button" class="chip" data-act="pair-chip" data-pair="AUDUSD">AUDUSD</button>
+                <button type="button" class="chip" data-act="pair-chip" data-pair="NZDUSD">NZDUSD</button>
+                <button type="button" class="chip" data-act="pair-chip" data-pair="EURJPY">EURJPY</button>
+                <button type="button" class="chip" data-act="pair-chip" data-pair="GBPJPY">GBPJPY</button>
+              </div>
+            </div>
+            <div class="chip-group">
+              <span class="chip-label">Indices, Metals &amp; Crypto</span>
+              <div class="chips" role="group" aria-label="Index, metal and crypto quick pairs">
+                <button type="button" class="chip" data-act="pair-chip" data-pair="US500">US500</button>
+                <button type="button" class="chip" data-act="pair-chip" data-pair="US100">US100</button>
+                <button type="button" class="chip" data-act="pair-chip" data-pair="XAUUSD">XAUUSD</button>
+                <button type="button" class="chip" data-act="pair-chip" data-pair="XAGUSD">XAGUSD</button>
+                <button type="button" class="chip" data-act="pair-chip" data-pair="BTCUSD">BTCUSD</button>
+                <button type="button" class="chip" data-act="pair-chip" data-pair="ETHUSD">ETHUSD</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="label">Direction</span>
+            <div class="seg" role="group" aria-label="Direction">
+              <button type="button" id="dirLong" class="dir-long" data-act="dir" data-dir="Long" aria-pressed="true">Long</button>
+              <button type="button" id="dirShort" class="dir-short" data-act="dir" data-dir="Short" aria-pressed="false">Short</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="label">Setup Quality</span>
+            <div class="setups" role="group" aria-label="Setup quality">
+              <button type="button" class="setup" data-act="setup" data-setup="A+" aria-pressed="false">A+</button>
+              <button type="button" class="setup" data-act="setup" data-setup="A" aria-pressed="false">A</button>
+              <button type="button" class="setup" data-act="setup" data-setup="B" aria-pressed="false">B</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="label" for="rrInput">Risk-to-Reward (1 : X)</label>
+            <div class="input-wrap">
+              <span class="prefix" aria-hidden="true">1 :</span>
+              <input class="with-prefix" id="rrInput" type="text" inputmode="decimal" placeholder="3" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="chips" role="group" aria-label="Risk-to-reward presets" style="margin-top:8px">
+              <button type="button" class="chip" data-act="rr-chip" data-rr="1" aria-label="Set reward to 1">1</button>
+              <button type="button" class="chip" data-act="rr-chip" data-rr="2" aria-label="Set reward to 2">2</button>
+              <button type="button" class="chip" data-act="rr-chip" data-rr="3" aria-label="Set reward to 3">3</button>
+              <button type="button" class="chip" data-act="rr-chip" data-rr="4" aria-label="Set reward to 4">4</button>
+              <button type="button" class="chip" data-act="rr-chip" data-rr="5" aria-label="Set reward to 5">5</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="label" for="pnlInput">Profit / Loss ($)</label>
+            <div class="input-row">
+              <button type="button" class="sign-btn" id="signBtn" data-act="sign" aria-label="Toggle profit or loss sign" aria-pressed="false">+$</button>
+              <div class="input-wrap">
+                <input id="pnlInput" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off" spellcheck="false">
+              </div>
+            </div>
+            <p class="field-hint">Tap the sign to log a loss without hunting for the minus key.</p>
+          </div>
+
+          <div class="field">
+            <label class="label" for="notesInput">Notes <span class="opt">(optional)</span></label>
+            <input id="notesInput" type="text" maxlength="200" placeholder="e.g. Break and retest of London high" autocomplete="off">
+          </div>
+
+          <div class="field">
+            <label class="label" for="chartUrlInput">Chart URL <span class="opt">(optional)</span></label>
+            <input id="chartUrlInput" type="url" inputmode="url" maxlength="1000" placeholder="https://www.tradingview.com/x/..." autocomplete="off" spellcheck="false">
+            <p class="field-hint">Paste a TradingView snapshot link to open the full chart later.</p>
+          </div>
+
+          <div class="field">
+            <span class="label">Chart Screenshot <span class="opt">(optional)</span></span>
+            <button type="button" class="attach-btn" id="attachScreenshotBtn" data-act="pick-screenshot">Attach Screenshot</button>
+            <input id="screenshotInput" type="file" accept="image/*" hidden>
+            <div class="shot-preview" id="screenshotPreview" hidden>
+              <img id="screenshotPreviewImg" alt="Selected chart screenshot preview">
+              <p class="shot-meta" id="screenshotMeta"></p>
+              <button type="button" class="btn-soft" id="removeScreenshotBtn" data-act="remove-screenshot">Remove Image</button>
+            </div>
+            <p class="field-hint">Uploads the original full-resolution file to your <code>trade-charts</code> bucket when you save. Tap the thumbnail on a trade to zoom.</p>
+          </div>
+
+          <p class="error" id="formError" hidden></p>
+
+          <div class="actions-row">
+            <button type="submit" class="btn-primary" id="submitBtn">
+              <span id="submitLabel">Save Trade</span>
+              <span class="spinner" id="submitSpin" hidden aria-hidden="true"></span>
+            </button>
+            <button type="button" class="btn-soft" id="cancelBtn" data-act="cancel-edit" hidden>Cancel</button>
+          </div>
+        </form>
+      </section>
+
+      <div class="list-head">
+        <h2>Trades</h2>
+        <span class="count-pill" id="listCount">0 trades</span>
+      </div>
+      <section id="tradeList" aria-label="Trades for the selected day"></section>
+
+      <section class="card" aria-labelledby="setupTitle">
+        <div class="card-head">
+          <h2 id="setupTitle">All-Time Setup Performance</h2>
+        </div>
+        <p class="hint setup-meta" id="setupMeta">All time</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Setup</th><th>Trades</th><th>Win %</th><th>Avg R:R</th><th>Net P&amp;L</th></tr>
+            </thead>
+            <tbody id="setupBody"></tbody>
+            <tfoot id="setupFoot"></tfoot>
+          </table>
+        </div>
+      </section>
+
+      <section class="card backup" aria-labelledby="backupTitle">
+        <div class="card-head">
+          <h2 id="backupTitle">Backup &amp; Restore</h2>
+        </div>
+        <div class="grid2">
+          <button type="button" class="btn-soft" data-act="export-json">Export JSON</button>
+          <button type="button" class="btn-soft" data-act="export-csv">Export CSV</button>
+        </div>
+        <button type="button" class="btn-soft import-btn" data-act="import-open">Import JSON</button>
+        <p class="hint">Merge keeps your journal and adds new trades. Replace overwrites your cloud journal with the file.</p>
+        <input type="file" id="importFile" accept=".json,application/json" hidden>
+      </section>
+    </section>
+
+    <section id="calendarView" hidden aria-label="Monthly calendar">
+      <div class="card cal-card">
+        <div class="cal-head">
+          <button type="button" class="icon-btn" data-act="cal-prev" aria-label="Previous month">&lsaquo;</button>
+          <div class="cal-title-wrap">
+            <h2 class="cal-title" id="calTitle">&mdash;</h2>
+            <p class="cal-meta" id="calMeta">&mdash;</p>
+          </div>
+          <button type="button" class="icon-btn" data-act="cal-next" aria-label="Next month">&rsaquo;</button>
+        </div>
+        <button type="button" class="btn-soft" style="width:100%;margin-top:10px" data-act="cal-today">This Month</button>
+        <div class="cal-weekdays" aria-hidden="true">
+          <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+        </div>
+        <div class="cal-grid" id="calGrid" role="grid" aria-label="Monthly trade heatmap"></div>
+        <div class="cal-legend">
+          <span><i style="background:rgba(74,222,128,.55)"></i>Profit day</span>
+          <span><i style="background:rgba(248,113,113,.55)"></i>Loss day</span>
+          <span><i style="border:1px solid #2dd4bf;background:transparent"></i>Today</span>
+        </div>
+        <p class="hint" style="margin-top:10px">Tap any day to jump back to its trade log.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    Cloud synced &middot; Supabase Postgres + Storage<br>
+    <span id="pwaFoot">Trade Journal v2</span>
+  </footer>
+</div>
+
+<div class="overlay" id="settingsModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <h2 id="settingsTitle">Settings</h2>
+    <p class="hint">Guardrails exist to protect you from yourself. Keep them honest.</p>
+    <div class="field">
+      <span class="label">Cloud Account</span>
+      <div class="account-row">
+        <span class="account-email" id="accountEmail">&mdash;</span>
+        <span class="account-pill" id="accountPill">Signed out</span>
+      </div>
+    </div>
+    <div class="field">
+      <label class="label" for="maxTradesInput">Max Trades Per Day</label>
+      <input id="maxTradesInput" type="number" inputmode="numeric" min="1" max="20" step="1" value="3">
+      <p class="field-hint">Default 3. The summary turns amber on your last allowed trade and red at the limit.</p>
+    </div>
+    <div class="field">
+      <label class="label" for="defaultRRInput">Default Risk-to-Reward Target</label>
+      <div class="input-wrap">
+        <span class="prefix" aria-hidden="true">1 :</span>
+        <input class="with-prefix" id="defaultRRInput" type="number" inputmode="decimal" min="0.1" max="50" step="0.1" value="3">
+      </div>
+      <p class="field-hint">Used as the starting R:R for every new trade.</p>
+    </div>
+    <p class="error" id="settingsError" hidden></p>
+    <div class="modal-actions">
+      <button type="button" class="btn-soft" data-act="settings-cancel">Cancel</button>
+      <button type="button" class="btn-primary" data-act="settings-save">Save Settings</button>
+    </div>
+    <button type="button" class="btn-soft" style="width:100%;margin-top:8px" data-act="sign-out">Sign Out</button>
+    <details class="conn" id="settingsConn">
+      <summary>Connection settings</summary>
+      <p class="hint">Project URL and anon public key from Supabase &rarr; Project Settings &rarr; API. Saved in this browser only. Changing them signs you out.</p>
+      <div class="field">
+        <label class="label" for="cfgUrlInput">Supabase Project URL</label>
+        <input id="cfgUrlInput" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://your-project.supabase.co">
+      </div>
+      <div class="field">
+        <label class="label" for="cfgKeyInput">Anon public key</label>
+        <input id="cfgKeyInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="eyJhbGciOiJIUzI1NiIs...">
+      </div>
+      <p class="error" id="cfgError" hidden></p>
+      <button type="button" class="btn-soft" data-act="save-config-settings">Save Connection</button>
+    </details>
+    <p class="pwa-note" id="pwaHint"></p>
+  </div>
+</div>
+
+<div class="overlay" id="importModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+    <h2 id="importTitle">Import backup</h2>
+    <p class="hint" id="importInfo"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn-soft" data-act="import-merge" id="importMergeBtn">Merge</button>
+      <button type="button" class="btn-danger" data-act="import-replace" id="importReplaceBtn">Replace</button>
+      <button type="button" class="btn-soft full" data-act="import-cancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="lightbox" id="lightboxModal" hidden role="dialog" aria-modal="true" aria-labelledby="lightboxTitle">
+  <div class="lightbox-bar">
+    <div class="lightbox-heading">
+      <strong id="lightboxTitle">Chart Screenshot</strong>
+      <span class="lightbox-tip" id="lightboxTip">Tap image to zoom</span>
+    </div>
+    <button type="button" class="lightbox-close" id="lightboxCloseBtn" data-act="lightbox-close">Close</button>
+  </div>
+  <div class="lightbox-body" id="lightboxBody">
+    <img id="lightboxImg" class="lightbox-img" alt="Chart screenshot" data-act="lightbox-zoom" draggable="false">
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function () {
+  'use strict';
+
+  /* =====================================================================
+     SUPABASE CONFIGURATION
+     ---------------------------------------------------------------------
+     Paste your project values here, or paste them in the app UI and they
+     are kept in localStorage under `trade_journal_supabase_v1` (a stored
+     value always wins over the defaults below):
+
+       Login screen -> Connection settings
+       Settings     -> Connection settings
+
+     The URL may include a trailing /rest/v1/ - it is stripped automatically.
+     SUPABASE_ANON_KEY must be the anon *public key* (a long JWT or an
+     sb_publishable_... key) from Project Settings -> API, not a URL.
+
+     Expected schema (run once in the Supabase SQL editor):
+
+       create table public.trades (
+         id text primary key,
+         user_id uuid not null default auth.uid()
+           references auth.users (id) on delete cascade,
+         date date not null,
+         pair text not null,
+         direction text not null default 'Long',
+         setup_quality text not null default 'A',
+         rr numeric not null default 0,
+         pnl numeric not null default 0,
+         notes text default '',
+         chart_url text default '',
+         screenshot_url text,
+         created_at timestamptz not null default now(),
+         updated_at timestamptz not null default now()
+       );
+
+       alter table public.trades enable row level security;
+
+       create policy "own trades" on public.trades
+         for all to authenticated
+         using (auth.uid() = user_id)
+         with check (auth.uid() = user_id);
+
+     Storage: create a PUBLIC bucket named `trade-charts`, then allow each
+     user to write inside their own folder:
+
+       create policy "own chart uploads" on storage.objects
+         for insert to authenticated
+         with check (bucket_id = 'trade-charts'
+           and (storage.foldername(name))[1] = auth.uid()::text);
+
+       create policy "own chart deletes" on storage.objects
+         for delete to authenticated
+         using (bucket_id = 'trade-charts'
+           and (storage.foldername(name))[1] = auth.uid()::text);
+     ===================================================================== */
+
+  var SUPABASE_URL = 'https://xyhkjgwxsgbedqrmrxeb.supabase.co/rest/v1/';
+  var SUPABASE_ANON_KEY = 'PASTE_YOUR_SUPABASE_ANON_PUBLIC_KEY';
+
+  var TRADES_TABLE = 'trades';
+  var STORAGE_BUCKET = 'trade-charts';
+  var CFG_KEY = 'trade_journal_supabase_v1';
+  var MIGRATED_KEY = 'trade_journal_cloud_migrated_v1';
+  var MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+  var INSERT_CHUNK = 100;
+
+  var SETTINGS_KEY = 'daily_trade_journal_settings_v2';
+
+  var WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var SETUPS = ['A+', 'A', 'B'];
+  var DEFAULT_SETTINGS = { maxTrades: 3, defaultRR: 3 };
+
+  var trades = [];
+  var settings = { maxTrades: DEFAULT_SETTINGS.maxTrades, defaultRR: DEFAULT_SETTINGS.defaultRR };
+  var viewDate = '';
+  var calMonth = '';
+  var currentView = 'log';
+  var editingId = null;
+  var formDir = 'Long';
+  var formSetup = 'A';
+  var pnlSign = 1;
+  var formShotFile = null;
+  var formShotUrl = '';
+  var formShotPreview = '';
+  var shotRemovalUrl = '';
+  var pendingImport = null;
+  var saving = false;
+  var listLoading = false;
+  var loginBusy = false;
+  var lastFocus = null;
+  var lightboxLastFocus = null;
+  var toastTimer = null;
+  var cloud = null;
+  var cloudGen = 0;
+  var cloudConfig = { url: '', key: '' };
+  var authUser = null;
+  var session = null;
+  var els = {};
+
+  /* ---------- utilities ---------- */
+
+  function $(id) { return document.getElementById(id); }
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function localISO(d) {
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  function todayISO() { return localISO(new Date()); }
+
+  function parseISO(s) {
+    var p = String(s || '').split('-');
+    if (p.length !== 3) return null;
+    var y = Number(p[0]);
+    var m = Number(p[1]);
+    var d = Number(p[2]);
+    if (!y || !m || !d) return null;
+    var dt = new Date(y, m - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+    return dt;
+  }
+
+  function shiftISO(iso, delta) {
+    var d = parseISO(iso);
+    if (!d) d = new Date();
+    return localISO(new Date(d.getFullYear(), d.getMonth(), d.getDate() + delta));
+  }
+
+  function shiftMonth(ym, delta) {
+    var p = String(ym || '').split('-');
+    var y = Number(p[0]);
+    var m = Number(p[1]);
+    if (!y || !m) { var now = new Date(); y = now.getFullYear(); m = now.getMonth() + 1; }
+    var d = new Date(y, m - 1 + delta, 1);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1);
+  }
+
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function isValidChartUrl(v) {
+    if (typeof v !== 'string') return false;
+    var s = v.trim();
+    if (!/^https?:\/\//i.test(s)) return false;
+    try {
+      var u = new URL(s);
+      return (u.protocol === 'http:' || u.protocol === 'https:') && !!u.hostname;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function normalizeScreenshotData(v) {
+    if (typeof v !== 'string') return '';
+    var s = v.trim();
+    if (!s) return '';
+    if (!/^data:image\/[a-z0-9.+-]+;base64,/i.test(s)) return '';
+    if (s.length > 12 * 1024 * 1024) return '';
+    return s;
+  }
+
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+
+  function round2(n) {
+    var v = Math.round((Number(n) || 0) * 100) / 100;
+    return v === 0 ? 0 : v;
+  }
+
+  function toNum(v) {
+    if (typeof v === 'number') return isFinite(v) ? v : NaN;
+    var s = String(v == null ? '' : v).trim();
+    if (!s) return NaN;
+    var neg = /^\(.*\)$/.test(s);
+    s = s.replace(/[\u2212\u2013\u2014]/g, '-');
+    s = s.replace(/[^0-9.,\-]/g, '');
+    if (!s) return NaN;
+    var lastComma = s.lastIndexOf(',');
+    var lastDot = s.lastIndexOf('.');
+    if (lastComma > -1 && lastDot > -1) {
+      if (lastComma > lastDot) s = s.replace(/\./g, '').replace(/,/g, '.');
+      else s = s.replace(/,/g, '');
+    } else if (lastComma > -1) {
+      if (/^\d{1,3}(,\d{3})+$/.test(s)) s = s.replace(/,/g, '');
+      else s = s.replace(/,/g, '.');
+    }
+    var n = parseFloat(s);
+    if (!isFinite(n)) return NaN;
+    if (neg) n = -Math.abs(n);
+    return n;
+  }
+
+  function parseRR(v) {
+    var s = String(v == null ? '' : v).trim();
+    var idx = s.indexOf(':');
+    if (idx > -1) s = s.slice(idx + 1);
+    return toNum(s);
+  }
+
+  function money(n) {
+    var v = round2(n);
+    var abs = Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (v < 0) return '-$' + abs;
+    if (v > 0) return '+$' + abs;
+    return '$' + abs;
+  }
+
+  function moneyShort(n) {
+    var v = round2(n);
+    if (!v) return '$0';
+    var sign = v < 0 ? '-' : '+';
+    var a = Math.abs(v);
+    if (a >= 1000) {
+      var k = a / 1000;
+      return sign + '$' + (k >= 10 ? String(Math.round(k)) : String(Math.round(k * 10) / 10)) + 'k';
+    }
+    if (a >= 100) return sign + '$' + String(Math.round(a));
+    return sign + '$' + String(Math.round(a * 10) / 10);
+  }
+
+  function pctText(x) {
+    if (x == null || !isFinite(x)) return '\u2014';
+    var v = Math.round(x * 10) / 10;
+    return (v % 1 === 0 ? String(v) : v.toFixed(1)) + '%';
+  }
+
+  function rrText(x) {
+    if (x == null || !isFinite(x) || x <= 0) return '\u2014';
+    return '1:' + String(Math.round(x * 100) / 100);
+  }
+
+  function pnlClass(n) {
+    var v = round2(n);
+    return v > 0 ? 'pos' : v < 0 ? 'neg' : 'zero';
+  }
+
+  function setupClass(s) {
+    if (s === 'A+') return 'setup-aplus';
+    if (s === 'B') return 'setup-b';
+    return 'setup-a';
+  }
+
+  function friendlyDate(iso) {
+    var d = parseISO(iso);
+    if (!d) return '\u2014';
+    return WD[d.getDay()] + ', ' + MO[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+  }
+
+  function timeLabel(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  function download(filename, text, mime) {
+    try {
+      var blob = new Blob([text], { type: mime });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () {
+        if (a.parentNode) a.parentNode.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 400);
+      return true;
+    } catch (e) {
+      toast('Download is not available in this browser', 'bad');
+      return false;
+    }
+  }
+
+  function csvCell(v, isNumeric) {
+    var s = String(v == null ? '' : v);
+    if (!isNumeric && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    if (/[",\r\n]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  /* ---------- data ---------- */
+
+  function normalizeTrade(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var date = String(raw.date || raw.day || '').slice(0, 10);
+    if (!parseISO(date)) return null;
+
+    var pair = String(raw.pair != null ? raw.pair : (raw.ticker != null ? raw.ticker : (raw.symbol || '')));
+    pair = pair.trim().toUpperCase().replace(/\s+/g, '').slice(0, 12);
+    if (!pair) return null;
+
+    var dirRaw = String(raw.dir != null ? raw.dir : (raw.direction || 'Long')).toLowerCase();
+    var dir = dirRaw.indexOf('short') > -1 ? 'Short' : 'Long';
+
+    var setupRaw = String(raw.setup != null ? raw.setup : (raw.setupQuality || 'A')).toUpperCase().replace(/\s+/g, '');
+    var setup = 'A';
+    if (setupRaw.indexOf('+') > -1) setup = 'A+';
+    else if (setupRaw.charAt(0) === 'B') setup = 'B';
+    else if (setupRaw.charAt(0) === 'A') setup = 'A';
+    else setup = 'A';
+
+    var rr = parseRR(raw.rr != null ? raw.rr : (raw.riskReward != null ? raw.riskReward : raw.rrTarget));
+    if (!isFinite(rr) || rr < 0) rr = 0;
+    if (rr > 1000) rr = 1000;
+
+    var pnl = toNum(raw.pnl != null ? raw.pnl : (raw.profitLoss != null ? raw.profitLoss : (raw.pl != null ? raw.pl : raw.pnlUsd)));
+    if (!isFinite(pnl)) pnl = 0;
+
+    var notes = String(raw.notes == null ? '' : raw.notes).replace(/\s+/g, ' ').trim().slice(0, 200);
+
+    var chartUrl = String(raw.chartUrl == null ? '' : raw.chartUrl).trim();
+    if (chartUrl && (!isValidChartUrl(chartUrl) || chartUrl.length > 1000)) chartUrl = '';
+
+    var screenshotUrl = String(raw.screenshotUrl != null ? raw.screenshotUrl
+      : (raw.screenshot_url != null ? raw.screenshot_url : (raw.screenshot || ''))).trim();
+    if (screenshotUrl && (!isValidChartUrl(screenshotUrl) || screenshotUrl.length > 2000)) screenshotUrl = '';
+    var legacyShot = normalizeScreenshotData(raw.screenshotData);
+
+    var createdAt = String(raw.createdAt || raw.created_at || raw.created || '');
+    if (!createdAt || isNaN(Date.parse(createdAt))) createdAt = new Date().toISOString();
+    var updatedAt = String(raw.updatedAt || raw.updated_at || '');
+    if (!updatedAt || isNaN(Date.parse(updatedAt))) updatedAt = createdAt;
+
+    var id = String(raw.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || uid();
+
+    var trade = {
+      id: id,
+      date: date,
+      pair: pair,
+      dir: dir,
+      setup: setup,
+      rr: round2(rr),
+      pnl: round2(pnl),
+      notes: notes,
+      chartUrl: chartUrl,
+      screenshotUrl: screenshotUrl,
+      createdAt: createdAt,
+      updatedAt: updatedAt
+    };
+    if (legacyShot) trade.legacyShot = legacyShot;
+    return trade;
+  }
+
+  function normalizeSettings(raw) {
+    var s = raw && typeof raw === 'object' ? raw : {};
+    var max = parseInt(s.maxTrades != null ? s.maxTrades : s.maxTradesPerDay, 10);
+    if (!isFinite(max) || max < 1) max = DEFAULT_SETTINGS.maxTrades;
+    if (max > 20) max = 20;
+    var rr = toNum(s.defaultRR != null ? s.defaultRR : (s.defaultRiskReward != null ? s.defaultRiskReward : s.rrTarget));
+    if (!isFinite(rr) || rr <= 0) rr = DEFAULT_SETTINGS.defaultRR;
+    if (rr > 50) rr = 50;
+    return { maxTrades: Math.round(max), defaultRR: round2(rr) };
+  }
+
+  function parseTradesJSON(raw) {
+    try {
+      var data = JSON.parse(raw);
+      var arr = Array.isArray(data) ? data : (data && Array.isArray(data.trades) ? data.trades : null);
+      if (!arr) return null;
+      var out = [];
+      var seen = Object.create(null);
+      for (var i = 0; i < arr.length; i++) {
+        var t = normalizeTrade(arr[i]);
+        if (t && !seen[t.id]) {
+          seen[t.id] = 1;
+          out.push(t);
+        }
+      }
+      return out;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /* ---------- cloud config ---------- */
+
+  function normalizeProjectUrl(v) {
+    var s = String(v == null ? '' : v).trim();
+    if (!s) return '';
+    s = s.replace(/\/+$/, '');
+    s = s.replace(/\/rest(\/v1)?$/i, '');
+    return s.replace(/\/+$/, '');
+  }
+
+  function isValidProjectUrl(v) {
+    if (!v || !/^https?:\/\//i.test(v)) return false;
+    try {
+      var u = new URL(v);
+      return (u.protocol === 'https:' || u.protocol === 'http:') && !!u.hostname && u.hostname.indexOf('.') > -1;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function isAnonKey(v) {
+    var s = String(v == null ? '' : v).trim();
+    if (s.length < 20) return false;
+    if (/^https?:\/\//i.test(s)) return false;
+    if (/\s/.test(s)) return false;
+    return true;
+  }
+
+  function loadCloudConfig() {
+    var stored = null;
+    try {
+      var raw = window.localStorage.getItem(CFG_KEY);
+      if (raw) stored = JSON.parse(raw);
+    } catch (e) {
+      stored = null;
+    }
+    var url = normalizeProjectUrl(stored && stored.url ? stored.url : SUPABASE_URL);
+    var key = String(stored && stored.key ? stored.key : SUPABASE_ANON_KEY).trim();
+    return { url: url, key: key };
+  }
+
+  function storeCloudConfig(cfg) {
+    try {
+      window.localStorage.setItem(CFG_KEY, JSON.stringify({ url: cfg.url, key: cfg.key }));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function cloudReady(cfg) {
+    return !!cfg && isValidProjectUrl(cfg.url) && isAnonKey(cfg.key);
+  }
+
+  function requireClient() {
+    if (!cloud) throw new Error('the cloud connection is not ready');
+    if (!authUser) throw new Error('you are signed out');
+    return cloud;
+  }
+
+  function errText(err) {
+    if (!err) return 'unknown error';
+    var msg = err.message || err.error_description || err.hint || String(err);
+    if (err.code === '42P01') return 'the public.trades table is missing';
+    if (err.code === '42703') return 'a column in public.trades does not match the expected schema';
+    if (err.code === '42501') return 'row-level security blocked that request';
+    if (err.code === '23505') return 'a trade with that id already exists';
+    if (/bucket.*not found/i.test(msg)) return 'the trade-charts storage bucket is missing';
+    if (/Invalid login credentials/i.test(msg)) return 'wrong email or password';
+    if (/Email not confirmed/i.test(msg)) return 'confirm your email address first';
+    if (/Invalid API key/i.test(msg)) return 'Supabase rejected the anon key';
+    if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) return 'network error - check your connection';
+    return msg;
+  }
+
+  function setInlineError(el, msg) {
+    if (!el) return;
+    el.textContent = msg || '';
+    el.hidden = !msg;
+  }
+
+  function fillConfigInputs() {
+    var pairs = [[els.loginUrlInput, els.loginKeyInput], [els.cfgUrlInput, els.cfgKeyInput]];
+    for (var i = 0; i < pairs.length; i++) {
+      if (pairs[i][0]) pairs[i][0].value = cloudConfig.url || '';
+      if (pairs[i][1]) pairs[i][1].value = cloudConfig.key || '';
+    }
+  }
+
+  /* ---------- auth gate ---------- */
+
+  function enterLoggedOut(message) {
+    if (els.authGate) els.authGate.hidden = false;
+    if (els.accountPill) {
+      els.accountPill.textContent = 'Signed out';
+      els.accountPill.style.color = '';
+    }
+    if (els.accountEmail) els.accountEmail.textContent = '\u2014';
+    setInlineError(els.loginError, message || '');
+    syncModalOpenState();
+    setTimeout(function () {
+      try { if (els.loginEmail) els.loginEmail.focus({ preventScroll: true }); } catch (e) {}
+    }, 80);
+  }
+
+  function enterLoggedIn() {
+    if (els.authGate) els.authGate.hidden = true;
+    setInlineError(els.loginError, '');
+    if (els.accountPill) els.accountPill.textContent = 'Signed in';
+    syncModalOpenState();
+  }
+
+  function setLoginBusy(on) {
+    if (els.loginBtn) els.loginBtn.disabled = !!on;
+    if (els.loginSpin) els.loginSpin.hidden = !on;
+    if (els.loginLabel) els.loginLabel.textContent = on ? 'Signing in' : 'Sign In';
+    if (els.loginBtn) els.loginBtn.setAttribute('aria-busy', on ? 'true' : 'false');
+  }
+
+  async function handleSession(nextSession) {
+    session = nextSession || null;
+    var user = session && session.user ? session.user : null;
+
+    if (!user) {
+      authUser = null;
+      trades = [];
+      listLoading = false;
+      saving = false;
+      setSubmitting(false);
+      resetForm();
+      renderAll();
+      enterLoggedOut('');
+      return;
+    }
+
+    var changed = !authUser || authUser.id !== user.id;
+    authUser = user;
+    if (els.accountEmail) els.accountEmail.textContent = user.email || user.id;
+    enterLoggedIn();
+    if (changed) await reloadTrades();
+  }
+
+  async function reloadTrades() {
+    if (!cloud || !authUser) return;
+    var uidAtStart = authUser.id;
+    listLoading = true;
+    renderList();
+    var loaded = null;
+    try {
+      loaded = await dbGetAllTrades();
+    } catch (err) {
+      if (!authUser || authUser.id !== uidAtStart) return;
+      trades = [];
+      listLoading = false;
+      renderAll();
+      toast('Could not load trades: ' + errText(err), 'bad');
+      return;
+    }
+    if (!authUser || authUser.id !== uidAtStart) return;
+    trades = loaded || [];
+    listLoading = false;
+
+    var migrated = 0;
+    try { migrated = await migrateLegacyData(); } catch (e) { migrated = 0; }
+    if (migrated && authUser && authUser.id === uidAtStart) {
+      try { trades = await dbGetAllTrades(); } catch (e2) {}
+      toast('Moved ' + migrated + ' trade' + (migrated === 1 ? '' : 's') + ' from this device into your account', 'good');
+    }
+    renderAll();
+  }
+
+  async function bootCloud() {
+    cloudConfig = loadCloudConfig();
+    fillConfigInputs();
+
+    if (!cloudReady(cloudConfig)) {
+      var msg = isValidProjectUrl(cloudConfig.url)
+        ? 'The anon key is still a placeholder. Paste your real anon public key in Connection settings.'
+        : 'Add your Supabase project URL and anon public key in Connection settings.';
+      enterLoggedOut(msg);
+      if (els.connBox) els.connBox.open = true;
+      return;
+    }
+
+    if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+      enterLoggedOut('The Supabase library did not load. Check your internet connection, then reload.');
+      return;
+    }
+
+    try {
+      cloud = window.supabase.createClient(cloudConfig.url, cloudConfig.key, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+      });
+    } catch (err) {
+      cloud = null;
+      enterLoggedOut('Could not start Supabase: ' + errText(err) + '.');
+      return;
+    }
+
+    var gen = ++cloudGen;
+    cloud.auth.onAuthStateChange(function (event, nextSession) {
+      if (gen !== cloudGen) return;
+      // Deferred so no other Supabase call runs inside the auth lock.
+      setTimeout(function () {
+        if (gen !== cloudGen) return;
+        if (event === 'SIGNED_OUT') handleSession(null);
+        else if (nextSession) handleSession(nextSession);
+      }, 0);
+    });
+
+    try {
+      var res = await cloud.auth.getSession();
+      if (gen !== cloudGen) return;
+      await handleSession(res && res.data ? res.data.session : null);
+    } catch (err) {
+      if (gen !== cloudGen) return;
+      enterLoggedOut('Could not read the saved session: ' + errText(err) + '.');
+    }
+  }
+
+  async function restartCloud() {
+    authUser = null;
+    session = null;
+    trades = [];
+    listLoading = false;
+    var old = cloud;
+    cloud = null;
+    cloudGen++;
+    if (old) {
+      try { await old.auth.signOut({ scope: 'local' }); } catch (e) {}
+    }
+    renderAll();
+    await bootCloud();
+  }
+
+  async function applyConfig(urlValue, keyValue) {
+    var url = normalizeProjectUrl(urlValue);
+    var key = String(keyValue == null ? '' : keyValue).trim();
+    if (!isValidProjectUrl(url)) {
+      throw new Error('Project URL should look like https://your-project.supabase.co');
+    }
+    if (!isAnonKey(key)) {
+      throw new Error('Paste the anon public key from Project Settings > API, not a URL.');
+    }
+    cloudConfig = { url: url, key: key };
+    if (!storeCloudConfig(cloudConfig)) {
+      throw new Error('This browser blocked local storage, so the connection could not be saved.');
+    }
+    fillConfigInputs();
+    await restartCloud();
+  }
+
+  async function saveConfigFrom(where) {
+    var urlEl = where === 'login' ? els.loginUrlInput : els.cfgUrlInput;
+    var keyEl = where === 'login' ? els.loginKeyInput : els.cfgKeyInput;
+    var errEl = where === 'login' ? els.loginCfgError : els.cfgError;
+    if (!urlEl || !keyEl) return;
+    setInlineError(errEl, '');
+    try {
+      await applyConfig(urlEl.value, keyEl.value);
+      toast('Connection saved', 'good');
+    } catch (err) {
+      setInlineError(errEl, errText(err) + '.');
+    }
+  }
+
+  async function onLoginSubmit(e) {
+    if (e) e.preventDefault();
+    if (loginBusy) return;
+    setInlineError(els.loginError, '');
+
+    var email = els.loginEmail ? els.loginEmail.value.trim() : '';
+    var pass = els.loginPassword ? els.loginPassword.value : '';
+    if (!email) {
+      setInlineError(els.loginError, 'Enter your email address.');
+      try { els.loginEmail.focus(); } catch (err) {}
+      return;
+    }
+    if (!pass) {
+      setInlineError(els.loginError, 'Enter your password.');
+      try { els.loginPassword.focus(); } catch (err2) {}
+      return;
+    }
+    if (!cloud) {
+      setInlineError(els.loginError, 'Add your Supabase project URL and anon key first.');
+      if (els.connBox) els.connBox.open = true;
+      return;
+    }
+
+    loginBusy = true;
+    setLoginBusy(true);
+    try {
+      var res = await cloud.auth.signInWithPassword({ email: email, password: pass });
+      if (res.error) throw res.error;
+      if (els.loginPassword) els.loginPassword.value = '';
+      await handleSession(res.data ? res.data.session : null);
+      toast('Signed in', 'good');
+    } catch (err) {
+      var text = errText(err);
+      setInlineError(els.loginError, text.charAt(0).toUpperCase() + text.slice(1) + '.');
+    }
+    loginBusy = false;
+    setLoginBusy(false);
+  }
+
+  async function signOut() {
+    closeSettings();
+    if (!cloud) return;
+    listLoading = true;
+    renderList();
+    try { await cloud.auth.signOut(); } catch (e) {}
+    listLoading = false;
+    await handleSession(null);
+    toast('Signed out');
+  }
+
+  /* ---------- storage (Supabase Postgres: public.trades) ---------- */
+  // Rows are scoped by Row-Level Security on user_id, so reads never need an
+  // explicit filter and writes always carry the signed-in user's id.
+
+  function rowToTrade(row) {
+    if (!row || typeof row !== 'object') return null;
+    return normalizeTrade({
+      id: row.id,
+      date: row.date,
+      pair: row.pair,
+      dir: row.dir != null ? row.dir : row.direction,
+      setup: row.setup_quality != null ? row.setup_quality : row.setup,
+      rr: row.rr != null ? row.rr : row.risk_reward,
+      pnl: row.pnl != null ? row.pnl : row.profit_loss,
+      notes: row.notes,
+      chartUrl: row.chart_url != null ? row.chart_url : row.chartUrl,
+      screenshotUrl: row.screenshot_url != null ? row.screenshot_url : row.screenshotUrl,
+      createdAt: row.created_at || row.createdAt,
+      updatedAt: row.updated_at || row.updatedAt
+    });
+  }
+
+  function tradeToRow(t) {
+    var row = {
+      id: t.id,
+      date: t.date,
+      pair: t.pair,
+      direction: t.dir,
+      setup_quality: t.setup,
+      rr: t.rr,
+      pnl: t.pnl,
+      notes: t.notes || '',
+      chart_url: t.chartUrl || '',
+      screenshot_url: t.screenshotUrl || null,
+      created_at: t.createdAt,
+      updated_at: t.updatedAt
+    };
+    if (authUser) row.user_id = authUser.id;
+    return row;
+  }
+
+  async function dbGetAllTrades() {
+    var client = requireClient();
+    var res = await client.from(TRADES_TABLE).select('*');
+    if (res.error) throw res.error;
+    var rows = res.data || [];
+    var out = [];
+    var seen = Object.create(null);
+    for (var i = 0; i < rows.length; i++) {
+      var t = rowToTrade(rows[i]);
+      if (t && !seen[t.id]) {
+        seen[t.id] = 1;
+        out.push(t);
+      }
+    }
+    return out;
+  }
+
+  async function dbSaveTrade(tradeObj) {
+    var client = requireClient();
+    var res = await client.from(TRADES_TABLE).upsert(tradeToRow(tradeObj), { onConflict: 'id' });
+    if (res.error) throw res.error;
+    return tradeObj;
+  }
+
+  async function dbDeleteTrade(id) {
+    var client = requireClient();
+    var res = await client.from(TRADES_TABLE).delete().eq('id', id);
+    if (res.error) throw res.error;
+    return id;
+  }
+
+  async function dbUpsertMany(list) {
+    var client = requireClient();
+    var rows = (Array.isArray(list) ? list : []).map(tradeToRow);
+    for (var i = 0; i < rows.length; i += INSERT_CHUNK) {
+      var chunk = rows.slice(i, i + INSERT_CHUNK);
+      var res = await client.from(TRADES_TABLE).upsert(chunk, { onConflict: 'id' });
+      if (res.error) throw res.error;
+    }
+    return rows.length;
+  }
+
+  async function dbReplaceAll(list) {
+    var client = requireClient();
+    var count = await dbUpsertMany(list);
+    var keep = Object.create(null);
+    for (var i = 0; i < list.length; i++) keep[list[i].id] = 1;
+    var existing = await client.from(TRADES_TABLE).select('id').eq('user_id', authUser.id);
+    if (existing.error) throw existing.error;
+    var toDelete = [];
+    var rows = existing.data || [];
+    for (var k = 0; k < rows.length; k++) {
+      if (rows[k] && rows[k].id && !keep[rows[k].id]) toDelete.push(rows[k].id);
+    }
+    for (var d = 0; d < toDelete.length; d += INSERT_CHUNK) {
+      var del = await client.from(TRADES_TABLE).delete().in('id', toDelete.slice(d, d + INSERT_CHUNK));
+      if (del.error) throw del.error;
+    }
+    return count;
+  }
+
+  /* ---------- storage (Supabase Storage: trade-charts) ---------- */
+
+  function cleanFileName(name) {
+    var base = String(name == null ? '' : name).split(/[\\/]/).pop();
+    base = base.replace(/[^A-Za-z0-9._-]/g, '-').replace(/-+/g, '-').replace(/^[-.]+/, '');
+    if (!base) base = 'chart.png';
+    if (base.length > 80) {
+      var dot = base.lastIndexOf('.');
+      var ext = dot > -1 ? base.slice(dot).replace(/[^A-Za-z0-9.]/g, '').slice(0, 12) : '';
+      base = base.slice(0, Math.max(1, 80 - ext.length)).replace(/[-.]+$/, '') + ext;
+    }
+    return base;
+  }
+
+  function screenshotPath(url) {
+    var s = String(url || '');
+    var marker = '/' + STORAGE_BUCKET + '/';
+    var i = s.indexOf(marker);
+    if (i === -1) return '';
+    var path = s.slice(i + marker.length).split('?')[0].split('#')[0];
+    try { path = decodeURIComponent(path); } catch (e) {}
+    return path;
+  }
+
+  async function uploadScreenshot(file, nameOverride, typeOverride) {
+    var client = requireClient();
+    var name = nameOverride || (file && file.name) || 'chart.png';
+    var type = typeOverride || (file && file.type) || 'image/png';
+    var path = authUser.id + '/' + Date.now() + '-' + cleanFileName(name);
+    var res = await client.storage.from(STORAGE_BUCKET).upload(path, file, {
+      cacheControl: '31536000',
+      upsert: false,
+      contentType: type
+    });
+    if (res.error) throw res.error;
+    var pub = client.storage.from(STORAGE_BUCKET).getPublicUrl(path);
+    var url = pub && pub.data ? pub.data.publicUrl : '';
+    if (!url) throw new Error('the public chart URL could not be resolved');
+    return { url: url, path: path };
+  }
+
+  async function deleteScreenshotPath(path) {
+    if (!path || !cloud) return false;
+    try {
+      var res = await cloud.storage.from(STORAGE_BUCKET).remove([path]);
+      return !res.error;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function deleteScreenshotFile(url) {
+    return deleteScreenshotPath(screenshotPath(url));
+  }
+
+  function prettyBytes(n) {
+    var b = Number(n) || 0;
+    if (b < 1024) return b + ' B';
+    if (b < 1024 * 1024) return Math.round(b / 1024) + ' KB';
+    return (Math.round((b / (1024 * 1024)) * 10) / 10) + ' MB';
+  }
+
+  async function uploadLegacyShots(list) {
+    if (!Array.isArray(list) || !list.length || !authUser) return;
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i];
+      if (!t || !t.legacyShot) continue;
+      try {
+        var res = await fetch(t.legacyShot);
+        var blob = await res.blob();
+        var type = blob.type || 'image/png';
+        var ext = (type.split('/')[1] || 'png').replace(/[^a-z0-9]/gi, '').slice(0, 5) || 'png';
+        var up = await uploadScreenshot(blob, 'chart-' + t.id + '.' + ext, type);
+        t.screenshotUrl = up.url;
+      } catch (e) {
+        // Keep the trade even if the old inline image cannot be uploaded.
+      }
+      delete t.legacyShot;
+    }
+  }
+
+  /* ---------- one-time import of data saved by the old local build ---------- */
+
+  var LEGACY_LS_KEYS = ['daily_trade_journal_v2', 'daily_trade_journal_v1'];
+
+  function readLegacyTradesFromStorage() {
+    for (var k = 0; k < LEGACY_LS_KEYS.length; k++) {
+      var raw = null;
+      try { raw = window.localStorage.getItem(LEGACY_LS_KEYS[k]); } catch (e) { raw = null; }
+      if (!raw) continue;
+      var parsed = parseTradesJSON(raw);
+      if (parsed && parsed.length) return parsed;
+    }
+    return [];
+  }
+
+  function clearLegacyTradesStorage() {
+    for (var k = 0; k < LEGACY_LS_KEYS.length; k++) {
+      try { window.localStorage.removeItem(LEGACY_LS_KEYS[k]); } catch (e) {}
+    }
+  }
+
+  function readLegacyIndexedDB() {
+    return new Promise(function (resolve) {
+      if (!window.indexedDB) { resolve([]); return; }
+      var req;
+      try { req = window.indexedDB.open('TradeJournalDB'); } catch (e) { resolve([]); return; }
+      var done = false;
+      function finish(list) {
+        if (done) return;
+        done = true;
+        resolve(list || []);
+      }
+      req.onupgradeneeded = function () {
+        // The old database never existed on this device.
+        try { req.transaction.abort(); } catch (e) {}
+        finish([]);
+      };
+      req.onerror = function () { finish([]); };
+      req.onsuccess = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains('trades')) {
+          try { db.close(); } catch (e) {}
+          finish([]);
+          return;
+        }
+        try {
+          var all = db.transaction('trades', 'readonly').objectStore('trades').getAll();
+          all.onsuccess = function () {
+            var rows = all.result || [];
+            var out = [];
+            for (var i = 0; i < rows.length; i++) {
+              var t = normalizeTrade(rows[i]);
+              if (t) out.push(t);
+            }
+            try { db.close(); } catch (e) {}
+            finish(out);
+          };
+          all.onerror = function () {
+            try { db.close(); } catch (e) {}
+            finish([]);
+          };
+        } catch (e) {
+          finish([]);
+        }
+      };
+    });
+  }
+
+  function markMigrated() {
+    try { window.localStorage.setItem(MIGRATED_KEY, new Date().toISOString()); } catch (e) {}
+  }
+
+  async function migrateLegacyData() {
+    var already = false;
+    try { already = !!window.localStorage.getItem(MIGRATED_KEY); } catch (e) { already = false; }
+    if (already) return 0;
+    if (trades.length) {
+      // The account already has trades; leave the old device copy untouched.
+      markMigrated();
+      return 0;
+    }
+
+    var legacy = [];
+    try { legacy = await readLegacyIndexedDB(); } catch (e) { legacy = []; }
+    if (!legacy.length) {
+      try { legacy = readLegacyTradesFromStorage(); } catch (e2) { legacy = []; }
+    }
+    if (!legacy.length) {
+      markMigrated();
+      return 0;
+    }
+
+    await uploadLegacyShots(legacy);
+    await dbUpsertMany(legacy);
+    markMigrated();
+    clearLegacyTradesStorage();
+    return legacy.length;
+  }
+
+  function loadSettings() {
+    try {
+      var raw = window.localStorage.getItem(SETTINGS_KEY);
+      if (raw) return normalizeSettings(JSON.parse(raw));
+    } catch (e) {}
+    return normalizeSettings(null);
+  }
+
+  function saveSettings() {
+    try {
+      window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+        maxTradesPerDay: settings.maxTrades,
+        defaultRR: settings.defaultRR
+      }));
+      return true;
+    } catch (e) {
+      toast('Could not save settings', 'bad');
+      return false;
+    }
+  }
+
+  function findTrade(id) {
+    for (var i = 0; i < trades.length; i++) {
+      if (trades[i].id === id) return trades[i];
+    }
+    return null;
+  }
+
+  function tradesForDate(iso) {
+    return trades.filter(function (t) { return t.date === iso; }).sort(function (a, b) {
+      var A = a.createdAt || '';
+      var B = b.createdAt || '';
+      if (A === B) return a.id < b.id ? 1 : -1;
+      return A < B ? 1 : -1;
+    });
+  }
+
+  function computeStats(list) {
+    var net = 0;
+    var wins = 0;
+    var losses = 0;
+    var be = 0;
+    var rrSum = 0;
+    var rrCount = 0;
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i];
+      var p = round2(t.pnl);
+      net += p;
+      if (p > 0) wins++;
+      else if (p < 0) losses++;
+      else be++;
+      if (t.rr > 0) {
+        rrSum += t.rr;
+        rrCount++;
+      }
+    }
+    return {
+      total: list.length,
+      net: round2(net),
+      wins: wins,
+      losses: losses,
+      be: be,
+      winRate: list.length ? (wins / list.length) * 100 : null,
+      avgRR: rrCount ? rrSum / rrCount : null
+    };
+  }
+
+  function revokeShotPreview() {
+    if (formShotPreview) {
+      try { URL.revokeObjectURL(formShotPreview); } catch (e) {}
+      formShotPreview = '';
+    }
+  }
+
+  function clearShotState() {
+    revokeShotPreview();
+    formShotFile = null;
+    formShotUrl = '';
+    shotRemovalUrl = '';
+  }
+
+  function renderScreenshotPreview() {
+    if (!els.screenshotPreview) return;
+    var src = formShotPreview || formShotUrl || '';
+    if (!src) {
+      try { els.screenshotPreviewImg.removeAttribute('src'); } catch (e) {}
+      els.screenshotPreview.hidden = true;
+      if (els.screenshotMeta) els.screenshotMeta.textContent = '';
+      return;
+    }
+    els.screenshotPreviewImg.src = src;
+    els.screenshotPreview.hidden = false;
+    if (els.screenshotMeta) {
+      els.screenshotMeta.textContent = formShotFile
+        ? formShotFile.name + ' \u00b7 ' + prettyBytes(formShotFile.size) + ' \u00b7 original uploads on save'
+        : 'Saved to trade-charts';
+    }
+  }
+
+  function attachShotFile(file) {
+    if (!file) return;
+    if (file.type && file.type.indexOf('image/') !== 0) {
+      toast('Please choose an image file', 'bad');
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      toast('That image is larger than ' + prettyBytes(MAX_UPLOAD_BYTES), 'bad');
+      return;
+    }
+    revokeShotPreview();
+    formShotFile = file;
+    formShotPreview = URL.createObjectURL(file);
+    renderScreenshotPreview();
+    toast(file.size > 12 * 1024 * 1024 ? 'Large image attached - original will upload' : 'Screenshot attached', 'good');
+  }
+
+  function removeShot() {
+    if (formShotUrl && !shotRemovalUrl) shotRemovalUrl = formShotUrl;
+    revokeShotPreview();
+    formShotFile = null;
+    formShotUrl = '';
+    try { els.screenshotInput.value = ''; } catch (e) {}
+    renderScreenshotPreview();
+    toast('Screenshot removed');
+  }
+
+  /* ---------- render ---------- */
+
+  function renderSummary() {
+    var list = tradesForDate(viewDate);
+    var s = computeStats(list);
+    var count = list.length;
+    var max = settings.maxTrades;
+
+    els.statTrades.className = 'stat-value';
+    els.statTrades.textContent = count + ' / ' + max;
+    els.statNet.textContent = money(s.net);
+    els.statNet.className = 'stat-value ' + pnlClass(s.net);
+    els.statWin.textContent = pctText(s.winRate);
+    els.statRR.textContent = rrText(s.avgRR);
+
+    els.summaryCard.classList.remove('limit-amber', 'limit-red');
+    els.limitBanner.hidden = true;
+    els.limitBanner.className = 'limit-banner';
+
+    if (count >= max) {
+      els.summaryCard.classList.add('limit-red');
+      var over = count - max;
+      els.limitBanner.className = 'limit-banner hot';
+      els.limitBanner.innerHTML = '<strong>Daily Limit Reached</strong> <span>' +
+        esc('You have logged ' + count + ' of ' + max + ' allowed trades for ' + friendlyDate(viewDate) + '.' +
+          (over > 0 ? ' You are ' + over + ' over your limit.' : ' Any extra trade breaks your rule.')) +
+        '</span>';
+      els.limitBanner.hidden = false;
+    } else if (max > 1 && count >= max - 1) {
+      els.summaryCard.classList.add('limit-amber');
+      els.limitBanner.className = 'limit-banner warn';
+      els.limitBanner.innerHTML = '<strong>Approaching Daily Limit</strong> <span>' +
+        esc(count + ' of ' + max + ' trades used - 1 trade left. Make it count.') +
+        '</span>';
+      els.limitBanner.hidden = false;
+    }
+  }
+
+  function renderDate() {
+    els.dateMain.textContent = friendlyDate(viewDate);
+    els.dateInput.value = viewDate;
+  }
+
+  function renderTradeMedia(t) {
+    var html = '';
+    if (t.chartUrl && isValidChartUrl(t.chartUrl)) {
+      html += '<a class="chart-link" href="' + esc(t.chartUrl) + '" target="_blank" rel="noopener noreferrer">View Chart \u2197</a>';
+    }
+    if (t.screenshotUrl) {
+      html += '<button type="button" class="shot-thumb" data-act="open-shot" data-id="' + esc(t.id) + '" aria-label="Open chart screenshot for ' + esc(t.pair) + '">' +
+        '<img src="' + esc(t.screenshotUrl) + '" alt="Chart screenshot for ' + esc(t.pair) + '" loading="lazy" decoding="async">' +
+        '<span class="shot-zoom">Tap to zoom</span>' +
+      '</button>';
+    }
+    return html ? '<div class="trade-media">' + html + '</div>' : '';
+  }
+
+  function renderList() {
+    var list = tradesForDate(viewDate);
+
+    if (listLoading) {
+      els.listCount.textContent = 'Loading';
+      els.tradeList.innerHTML = '<div class="list-loading"><span class="spinner"></span> Loading trades\u2026</div>';
+      return;
+    }
+
+    els.listCount.textContent = list.length + (list.length === 1 ? ' trade' : ' trades');
+
+    if (!list.length) {
+      els.tradeList.innerHTML = '<div class="empty"><strong>No trades logged</strong>Flat is a position. Wait for your A+ setup.</div>';
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i];
+      var time = timeLabel(t.createdAt);
+      var dirCls = t.dir === 'Short' ? 'short' : 'long';
+      html += '<article class="trade-card">' +
+        '<div class="trade-top">' +
+          '<div class="trade-id">' +
+            '<strong class="trade-pair">' + esc(t.pair) + '</strong>' +
+            '<span class="dir-pill ' + dirCls + '">' + esc(t.dir) + '</span>' +
+            '<span class="setup-badge ' + setupClass(t.setup) + '">' + esc(t.setup) + '</span>' +
+          '</div>' +
+          '<strong class="trade-pnl ' + pnlClass(t.pnl) + '">' + esc(money(t.pnl)) + '</strong>' +
+        '</div>' +
+        '<div class="trade-meta"><span>R:R ' + esc(rrText(t.rr)) + '</span>' +
+          (time ? '<span class="dot">&middot;</span><span>' + esc(time) + '</span>' : '') +
+        '</div>' +
+        (t.notes ? '<p class="trade-notes">' + esc(t.notes) + '</p>' : '') +
+        renderTradeMedia(t) +
+        '<div class="trade-actions">' +
+          '<button type="button" data-act="edit" data-id="' + esc(t.id) + '">Edit</button>' +
+          '<button type="button" class="danger" data-act="delete" data-id="' + esc(t.id) + '">Delete</button>' +
+        '</div>' +
+      '</article>';
+    }
+    els.tradeList.innerHTML = html;
+  }
+
+  function renderSetupTable() {
+    var html = '';
+    for (var i = 0; i < SETUPS.length; i++) {
+      var setup = SETUPS[i];
+      var list = trades.filter(function (t) { return t.setup === setup; });
+      var s = computeStats(list);
+      html += '<tr>' +
+        '<td><span class="setup-badge ' + setupClass(setup) + '">' + esc(setup) + '</span></td>' +
+        '<td>' + s.total + '</td>' +
+        '<td>' + esc(pctText(s.winRate)) + '</td>' +
+        '<td>' + esc(rrText(s.avgRR)) + '</td>' +
+        '<td class="' + pnlClass(s.net) + '">' + esc(money(s.net)) + '</td>' +
+      '</tr>';
+    }
+    els.setupBody.innerHTML = html;
+
+    var all = computeStats(trades);
+    els.setupFoot.innerHTML = '<tr>' +
+      '<td>All</td>' +
+      '<td>' + all.total + '</td>' +
+      '<td>' + esc(pctText(all.winRate)) + '</td>' +
+      '<td>' + esc(rrText(all.avgRR)) + '</td>' +
+      '<td class="' + pnlClass(all.net) + '">' + esc(money(all.net)) + '</td>' +
+    '</tr>';
+    els.setupMeta.textContent = all.total
+      ? 'All time \u00b7 ' + all.total + ' trades \u00b7 Net ' + money(all.net)
+      : 'All time \u00b7 no trades logged yet';
+  }
+
+  function renderAll() {
+    renderSummary();
+    renderDate();
+    renderList();
+    renderSetupTable();
+    renderCalendar();
+    renderFormState();
+  }
+  function renderCalendar() {
+    if (!els.calGrid) return;
+    var parts = String(calMonth || viewDate || todayISO()).split('-');
+    var y = Number(parts[0]);
+    var m = Number(parts[1]) - 1;
+    if (!y || isNaN(m) || m < 0) {
+      var n = new Date();
+      y = n.getFullYear();
+      m = n.getMonth();
+    }
+    calMonth = y + '-' + pad(m + 1);
+    var first = new Date(y, m, 1);
+    var days = new Date(y, m + 1, 0).getDate();
+    var offset = (first.getDay() + 6) % 7;
+    var byDate = {};
+    for (var i = 0; i < trades.length; i++) {
+      var t = trades[i];
+      if (!byDate[t.date]) byDate[t.date] = [];
+      byDate[t.date].push(t);
+    }
+    var today = todayISO();
+    var html = '';
+    for (i = 0; i < offset; i++) html += '<div class="cal-cell is-out" aria-hidden="true"></div>';
+
+    var monthNet = 0;
+    var monthCount = 0;
+    for (var d = 1; d <= days; d++) {
+      var iso = y + '-' + pad(m + 1) + '-' + pad(d);
+      var list = byDate[iso] || [];
+      var net = 0;
+      for (var j = 0; j < list.length; j++) net += round2(list[j].pnl);
+      net = round2(net);
+
+      var cls = 'cal-cell';
+      if (net > 0) cls += ' profit';
+      else if (net < 0) cls += ' loss';
+      else if (list.length) cls += ' flat';
+      if (iso === today) cls += ' today';
+      if (iso === viewDate) cls += ' selected';
+      if (iso > today) cls += ' future';
+
+      var aria = friendlyDate(iso) + ', ' + (list.length
+        ? (list.length + ' of ' + settings.maxTrades + ' trades, net ' + money(net))
+        : 'no trades');
+      html += '<button type="button" class="' + cls + '" data-act="cal-day" data-date="' + iso + '" aria-label="' + esc(aria) + '">' +
+        '<span class="cal-d">' + d + '</span>' +
+        '<span class="cal-p">' + (list.length ? esc(moneyShort(net)) : '\u2014') + '</span>' +
+        '<span class="cal-c">' + list.length + '/' + settings.maxTrades + '</span>' +
+      '</button>';
+
+      if (iso.slice(0, 7) === calMonth) {
+        monthNet += net;
+        monthCount += list.length;
+      }
+    }
+
+    var used = offset + days;
+    var padCount = (7 - (used % 7)) % 7;
+    for (i = 0; i < padCount; i++) html += '<div class="cal-cell is-out" aria-hidden="true"></div>';
+
+    els.calGrid.innerHTML = html;
+    els.calTitle.textContent = MO[m] + ' ' + y;
+    els.calMeta.textContent = monthCount
+      ? money(round2(monthNet)) + ' net \u00b7 ' + monthCount + (monthCount === 1 ? ' trade' : ' trades')
+      : 'No trades this month';
+  }
+
+  function renderFormState() {
+    var isEdit = !!editingId;
+    els.formTitle.textContent = isEdit ? 'Edit Trade' : 'Quick Log';
+    els.formHint.textContent = isEdit ? 'Updating saved trade' : 'Saves to this day';
+    if (els.submitLabel) els.submitLabel.textContent = isEdit ? 'Update Trade' : 'Save Trade';
+    els.cancelBtn.hidden = !isEdit;
+
+    els.dirLong.classList.toggle('active', formDir === 'Long');
+    els.dirShort.classList.toggle('active', formDir === 'Short');
+    els.dirLong.setAttribute('aria-pressed', formDir === 'Long' ? 'true' : 'false');
+    els.dirShort.setAttribute('aria-pressed', formDir === 'Short' ? 'true' : 'false');
+
+    var setupButtons = els.formCard.querySelectorAll('.setup');
+    for (var i = 0; i < setupButtons.length; i++) {
+      var b = setupButtons[i];
+      var on = b.getAttribute('data-setup') === formSetup;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+
+    els.signBtn.textContent = pnlSign < 0 ? '\u2212$' : '+$';
+    els.signBtn.classList.toggle('negative', pnlSign < 0);
+    els.signBtn.setAttribute('aria-pressed', pnlSign < 0 ? 'true' : 'false');
+    els.signBtn.setAttribute('aria-label', pnlSign < 0
+      ? 'Currently set to loss. Tap for profit.'
+      : 'Currently set to profit. Tap for loss.');
+  }
+
+  function showFormError(msg) {
+    els.formError.textContent = msg;
+    els.formError.hidden = false;
+  }
+
+  function hideFormError() {
+    els.formError.textContent = '';
+    els.formError.hidden = true;
+  }
+
+  function setSubmitting(on) {
+    if (!els.submitBtn) return;
+    els.submitBtn.disabled = !!on;
+    els.submitBtn.setAttribute('aria-busy', on ? 'true' : 'false');
+    if (els.submitSpin) els.submitSpin.hidden = !on;
+  }
+
+  function resetForm() {
+    editingId = null;
+    formDir = 'Long';
+    formSetup = 'A';
+    pnlSign = 1;
+    clearShotState();
+    els.pairInput.value = '';
+    els.rrInput.value = String(settings.defaultRR);
+    els.pnlInput.value = '';
+    els.notesInput.value = '';
+    els.chartUrlInput.value = '';
+    try { els.screenshotInput.value = ''; } catch (e) {}
+    renderScreenshotPreview();
+    hideFormError();
+    renderFormState();
+  }
+
+  function startEdit(id) {
+    var t = findTrade(id);
+    if (!t) return;
+    editingId = t.id;
+    viewDate = t.date;
+    formDir = t.dir;
+    formSetup = t.setup;
+    pnlSign = t.pnl < 0 ? -1 : 1;
+    revokeShotPreview();
+    formShotFile = null;
+    formShotUrl = t.screenshotUrl || '';
+    shotRemovalUrl = '';
+    els.pairInput.value = t.pair;
+    els.rrInput.value = String(t.rr > 0 ? t.rr : settings.defaultRR);
+    els.pnlInput.value = t.pnl === 0 ? '0' : String(Math.abs(t.pnl));
+    els.notesInput.value = t.notes;
+    els.chartUrlInput.value = t.chartUrl || '';
+    try { els.screenshotInput.value = ''; } catch (e) {}
+    renderScreenshotPreview();
+    hideFormError();
+    renderAll();
+    if (els.formCard.scrollIntoView) {
+      try { els.formCard.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      catch (e) { els.formCard.scrollIntoView(); }
+    }
+    try { els.pairInput.focus({ preventScroll: true }); } catch (e) {}
+  }
+
+  function cancelEdit(silent) {
+    var wasEditing = !!editingId;
+    resetForm();
+    if (!silent && wasEditing) toast('Edit cancelled');
+  }
+
+  function setViewDate(iso) {
+    if (!parseISO(iso)) {
+      renderDate();
+      return;
+    }
+    var wasEditing = !!editingId;
+    if (wasEditing) resetForm();
+    viewDate = iso;
+    if (currentView === 'calendar') calMonth = iso.slice(0, 7);
+    renderAll();
+    if (wasEditing) toast('Edit cancelled - date changed');
+  }
+
+  function switchView(v) {
+    currentView = v === 'calendar' ? 'calendar' : 'log';
+    els.logView.hidden = currentView !== 'log';
+    els.calendarView.hidden = currentView !== 'calendar';
+    var logOn = currentView === 'log';
+    els.tabLog.classList.toggle('active', logOn);
+    els.tabCal.classList.toggle('active', !logOn);
+    els.tabLog.setAttribute('aria-selected', logOn ? 'true' : 'false');
+    els.tabCal.setAttribute('aria-selected', logOn ? 'false' : 'true');
+    if (!logOn) {
+      calMonth = viewDate.slice(0, 7);
+      renderCalendar();
+    }
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+
+  function openDay(iso) {
+    if (!parseISO(iso)) return;
+    if (editingId) resetForm();
+    viewDate = iso;
+    calMonth = iso.slice(0, 7);
+    switchView('log');
+    renderAll();
+  }
+
+  async function onSubmit(e) {
+    if (e) e.preventDefault();
+    if (saving) return;
+    hideFormError();
+
+    var pair = els.pairInput.value.trim().toUpperCase().replace(/\s+/g, '');
+    if (!pair) {
+      showFormError('Enter a pair or ticker, for example EURUSD.');
+      try { els.pairInput.focus(); } catch (err) {}
+      return;
+    }
+    if (pair.length > 12) pair = pair.slice(0, 12);
+
+    var rr = parseRR(els.rrInput.value);
+    if (!isFinite(rr) || rr <= 0) {
+      showFormError('Enter a risk-to-reward target greater than 0.');
+      try { els.rrInput.focus(); } catch (err2) {}
+      return;
+    }
+    if (rr > 50) {
+      showFormError('Keep the R:R target at 50 or below.');
+      try { els.rrInput.focus(); } catch (err3) {}
+      return;
+    }
+
+    var pnlRaw = els.pnlInput.value.trim();
+    if (!pnlRaw) {
+      showFormError('Enter the profit or loss amount. Use the +/- button for a loss.');
+      try { els.pnlInput.focus(); } catch (err4) {}
+      return;
+    }
+    var pnlAbs = toNum(pnlRaw);
+    if (!isFinite(pnlAbs)) {
+      showFormError('Enter a valid dollar amount, for example 125.50.');
+      try { els.pnlInput.focus(); } catch (err5) {}
+      return;
+    }
+    pnlAbs = Math.abs(pnlAbs);
+    if (pnlAbs > 1000000000) {
+      showFormError('That amount is too large.');
+      return;
+    }
+    var pnl = round2(pnlSign * pnlAbs);
+    var notes = els.notesInput.value.replace(/\s+/g, ' ').trim().slice(0, 200);
+
+    var chartUrl = els.chartUrlInput.value.trim();
+    if (chartUrl) {
+      if (!isValidChartUrl(chartUrl)) {
+        showFormError('Chart URL must be a valid http:// or https:// link.');
+        try { els.chartUrlInput.focus(); } catch (errUrl) {}
+        return;
+      }
+      if (chartUrl.length > 1000) chartUrl = chartUrl.slice(0, 1000);
+    }
+
+    if (!editingId) {
+      var dayCount = tradesForDate(viewDate).length;
+      if (dayCount >= settings.maxTrades) {
+        var msg = 'DAILY LIMIT REACHED\n\n' +
+          'You have already logged ' + dayCount + ' of ' + settings.maxTrades + ' trades for ' + friendlyDate(viewDate) + '.\n\n' +
+          'Saving this trade breaks your discipline rule. Save anyway?';
+        if (!window.confirm(msg)) return;
+      }
+    }
+
+    var now = new Date().toISOString();
+    var wasEditing = !!editingId;
+    var target = null;
+    if (wasEditing) {
+      target = findTrade(editingId);
+      if (!target) {
+        editingId = null;
+        resetForm();
+        showFormError('That trade no longer exists.');
+        renderAll();
+        return;
+      }
+    }
+
+    var previousUrl = target ? (target.screenshotUrl || '') : '';
+    var nextUrl = formShotUrl || '';
+    var removeUrl = shotRemovalUrl;
+    var uploadedPath = '';
+
+    saving = true;
+    setSubmitting(true);
+
+    try {
+      if (formShotFile) {
+        var up = await uploadScreenshot(formShotFile);
+        nextUrl = up.url;
+        uploadedPath = up.path;
+        if (previousUrl && previousUrl !== nextUrl && !removeUrl) removeUrl = previousUrl;
+      } else if (!nextUrl && previousUrl) {
+        removeUrl = removeUrl || previousUrl;
+      }
+
+      var trade = {
+        id: wasEditing ? target.id : uid(),
+        date: viewDate,
+        pair: pair,
+        dir: formDir,
+        setup: formSetup,
+        rr: round2(rr),
+        pnl: pnl,
+        notes: notes,
+        chartUrl: chartUrl,
+        screenshotUrl: nextUrl,
+        createdAt: wasEditing ? target.createdAt : now,
+        updatedAt: now
+      };
+
+      if (!wasEditing) {
+        var latest = 0;
+        for (var li = 0; li < trades.length; li++) {
+          var ts = Date.parse(trades[li].createdAt || '');
+          if (isFinite(ts) && ts > latest) latest = ts;
+        }
+        if (Date.parse(trade.createdAt) <= latest) trade.createdAt = new Date(latest + 1).toISOString();
+      }
+
+      await dbSaveTrade(trade);
+
+      if (wasEditing) {
+        var idx = trades.indexOf(target);
+        if (idx > -1) trades[idx] = trade;
+        else trades.push(trade);
+      } else {
+        trades.push(trade);
+      }
+    } catch (errDb) {
+      if (uploadedPath) await deleteScreenshotPath(uploadedPath);
+      saving = false;
+      setSubmitting(false);
+      showFormError('Could not save the trade: ' + errText(errDb) + '.');
+      return;
+    }
+
+    saving = false;
+    setSubmitting(false);
+
+    if (removeUrl && removeUrl !== nextUrl) await deleteScreenshotFile(removeUrl);
+
+    editingId = null;
+    resetForm();
+    renderAll();
+    toast(wasEditing ? 'Trade updated' : 'Trade saved', 'good');
+  }
+
+  async function deleteTrade(id) {
+    var t = findTrade(id);
+    if (!t) return;
+    var msg = 'Delete ' + t.pair + ' ' + t.dir + ' trade (' + money(t.pnl) + ')?\n\nThis cannot be undone.';
+    if (!window.confirm(msg)) return;
+
+    listLoading = true;
+    renderList();
+    try {
+      await dbDeleteTrade(id);
+    } catch (err) {
+      listLoading = false;
+      renderList();
+      toast('Could not delete trade: ' + errText(err), 'bad');
+      return;
+    }
+    listLoading = false;
+
+    if (t.screenshotUrl) await deleteScreenshotFile(t.screenshotUrl);
+
+    trades = trades.filter(function (x) { return x.id !== id; });
+    if (editingId === id) resetForm();
+    renderAll();
+    toast('Trade deleted');
+  }
+  /* ---------- settings ---------- */
+
+  function showSettingsError(msg) {
+    els.settingsError.textContent = msg;
+    els.settingsError.hidden = false;
+  }
+
+  function hideSettingsError() {
+    els.settingsError.textContent = '';
+    els.settingsError.hidden = true;
+  }
+
+  function openSettings() {
+    els.maxTradesInput.value = String(settings.maxTrades);
+    els.defaultRRInput.value = String(settings.defaultRR);
+    fillConfigInputs();
+    setInlineError(els.cfgError, '');
+    if (els.accountEmail) els.accountEmail.textContent = authUser ? (authUser.email || authUser.id) : 'Signed out';
+    if (els.accountPill) els.accountPill.textContent = authUser ? 'Signed in' : 'Signed out';
+    hideSettingsError();
+    updatePwaHint();
+    openModal(els.settingsModal);
+    setTimeout(function () {
+      try {
+        els.maxTradesInput.focus();
+        els.maxTradesInput.select();
+      } catch (e) {}
+    }, 60);
+  }
+
+  function closeSettings() {
+    closeModal(els.settingsModal);
+  }
+
+  function saveSettingsFromModal() {
+    var max = toNum(els.maxTradesInput.value);
+    var rr = toNum(els.defaultRRInput.value);
+    if (!isFinite(max) || max < 1 || max > 20 || Math.round(max) !== max) {
+      showSettingsError('Max trades per day must be a whole number between 1 and 20.');
+      try { els.maxTradesInput.focus(); } catch (e) {}
+      return;
+    }
+    if (!isFinite(rr) || rr < 0.1 || rr > 50) {
+      showSettingsError('Default R:R must be between 0.1 and 50.');
+      try { els.defaultRRInput.focus(); } catch (e2) {}
+      return;
+    }
+    var oldDefault = settings.defaultRR;
+    settings = { maxTrades: Math.round(max), defaultRR: round2(rr) };
+    saveSettings();
+
+    if (!editingId) {
+      var current = parseRR(els.rrInput.value);
+      if (!els.rrInput.value.trim() || current === oldDefault) {
+        els.rrInput.value = String(settings.defaultRR);
+      }
+    }
+
+    closeSettings();
+    renderAll();
+    toast('Settings saved', 'good');
+  }
+
+  /* ---------- export / import ---------- */
+
+  function tradeForExport(t) {
+    return {
+      id: t.id,
+      date: t.date,
+      pair: t.pair,
+      dir: t.dir,
+      setup: t.setup,
+      rr: t.rr,
+      pnl: t.pnl,
+      notes: t.notes,
+      chartUrl: t.chartUrl || '',
+      screenshotUrl: t.screenshotUrl || '',
+      createdAt: t.createdAt,
+      updatedAt: t.updatedAt
+    };
+  }
+
+  function exportJSON() {
+    var payload = {
+      app: 'daily-trade-journal',
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      settings: { maxTradesPerDay: settings.maxTrades, defaultRR: settings.defaultRR },
+      trades: trades.map(tradeForExport)
+    };
+    if (download('trade-journal-' + todayISO() + '.json', JSON.stringify(payload, null, 2), 'application/json')) {
+      toast('JSON backup exported (' + trades.length + ' trades)', 'good');
+    }
+  }
+
+  function exportCSV() {
+    var rows = [['Date', 'Pair', 'Direction', 'Setup', 'R:R', 'P/L (USD)', 'Notes', 'Chart URL', 'Screenshot URL', 'Logged At']];
+    var sorted = trades.slice().sort(function (a, b) {
+      if (a.date === b.date) return (a.createdAt || '') < (b.createdAt || '') ? -1 : 1;
+      return a.date < b.date ? -1 : 1;
+    });
+    for (var i = 0; i < sorted.length; i++) {
+      var t = sorted[i];
+      rows.push([
+        t.date, t.pair, t.dir, t.setup, String(t.rr), String(t.pnl), t.notes,
+        t.chartUrl || '', t.screenshotUrl || '', t.createdAt
+      ]);
+    }
+    var csv = '\uFEFF';
+    for (i = 0; i < rows.length; i++) {
+      var cells = [];
+      for (var j = 0; j < rows[i].length; j++) {
+        cells.push(csvCell(rows[i][j], j === 5));
+      }
+      csv += cells.join(',') + '\r\n';
+    }
+    if (download('trade-journal-' + todayISO() + '.csv', csv, 'text/csv;charset=utf-8')) {
+      toast('CSV exported (' + trades.length + ' trades)', 'good');
+    }
+  }
+
+  function handleImportFile(file) {
+    if (!file) return;
+    if (file.size > 100 * 1024 * 1024) {
+      toast('That file is too large to import', 'bad');
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var data;
+      try {
+        data = JSON.parse(String(reader.result));
+      } catch (e) {
+        toast('Could not read that JSON file', 'bad');
+        return;
+      }
+      var arr = Array.isArray(data) ? data : (data && Array.isArray(data.trades) ? data.trades : null);
+      if (!arr) {
+        toast('That file is not a trade journal backup', 'bad');
+        return;
+      }
+      var valid = [];
+      var seen = Object.create(null);
+      var skipped = 0;
+      for (var i = 0; i < arr.length; i++) {
+        var t = normalizeTrade(arr[i]);
+        if (t && !seen[t.id]) {
+          seen[t.id] = 1;
+          valid.push(t);
+        } else {
+          skipped++;
+        }
+      }
+      var importedSettings = null;
+      if (data && !Array.isArray(data) && data.settings && typeof data.settings === 'object') {
+        importedSettings = normalizeSettings(data.settings);
+      }
+      pendingImport = { trades: valid, settings: importedSettings, skipped: skipped };
+      showImportModal(valid.length, skipped);
+    };
+    reader.onerror = function () {
+      toast('Could not read that file', 'bad');
+    };
+    reader.readAsText(file);
+  }
+
+  function showImportModal(count, skipped) {
+    var info;
+    if (count) {
+      info = 'Found ' + count + ' valid trade' + (count === 1 ? '' : 's') +
+        (skipped ? ' (' + skipped + ' skipped)' : '') +
+        '. Merge keeps your journal and adds or updates trades from the file. Replace overwrites your cloud journal.';
+    } else {
+      info = 'No valid trades were found in that file.' + (skipped ? ' ' + skipped + ' entries were skipped.' : '');
+    }
+    els.importInfo.textContent = info;
+    var canImport = count > 0;
+    els.importMergeBtn.hidden = !canImport;
+    els.importReplaceBtn.hidden = !canImport;
+    openModal(els.importModal);
+  }
+
+  function closeImport() {
+    closeModal(els.importModal);
+    pendingImport = null;
+    try { els.importFile.value = ''; } catch (e) {}
+  }
+
+  async function doImport(mode) {
+    if (!pendingImport) return;
+    var imp = pendingImport;
+    var incoming = imp.trades;
+    if (!incoming.length) return;
+    var oldDefault = settings.defaultRR;
+    var nextTrades;
+
+    if (mode === 'replace') {
+      nextTrades = incoming.slice();
+    } else {
+      nextTrades = trades.slice();
+      var index = Object.create(null);
+      for (var i = 0; i < nextTrades.length; i++) index[nextTrades[i].id] = i;
+      for (var k = 0; k < incoming.length; k++) {
+        var t = incoming[k];
+        if (index[t.id] == null) {
+          nextTrades.push(t);
+          index[t.id] = nextTrades.length - 1;
+        } else {
+          var current = nextTrades[index[t.id]];
+          var curTime = Date.parse(current.updatedAt || current.createdAt) || 0;
+          var incTime = Date.parse(t.updatedAt || t.createdAt) || 0;
+          if (incTime > curTime) nextTrades[index[t.id]] = t;
+        }
+      }
+    }
+
+    try {
+      listLoading = true;
+      renderList();
+      await uploadLegacyShots(nextTrades);
+      if (mode === 'replace') await dbReplaceAll(nextTrades);
+      else await dbUpsertMany(nextTrades);
+    } catch (err) {
+      listLoading = false;
+      renderList();
+      toast('Could not import into your account: ' + errText(err), 'bad');
+      return;
+    }
+    listLoading = false;
+
+    trades = nextTrades;
+    if (mode === 'replace' && imp.settings) {
+      settings = normalizeSettings(imp.settings);
+      saveSettings();
+    }
+
+    if (editingId) resetForm();
+    else if (mode === 'replace' && settings.defaultRR !== oldDefault) {
+      els.rrInput.value = String(settings.defaultRR);
+    }
+
+    closeImport();
+    renderAll();
+    toast((mode === 'replace' ? 'Journal replaced with ' : 'Merged ') + incoming.length + ' trades', 'good');
+  }
+
+  /* ---------- modal helpers / toast ---------- */
+
+  function syncModalOpenState() {
+    var anyOpen = (els.authGate && !els.authGate.hidden) ||
+      (els.settingsModal && !els.settingsModal.hidden) ||
+      (els.importModal && !els.importModal.hidden) ||
+      (els.lightbox && !els.lightbox.hidden);
+    document.body.classList.toggle('modal-open', !!anyOpen);
+  }
+
+  function openModal(modal) {
+    if (!modal || !modal.hidden) return;
+    lastFocus = document.activeElement;
+    modal.hidden = false;
+    syncModalOpenState();
+    var target = modal.querySelector('input, button');
+    if (target) {
+      setTimeout(function () {
+        try { target.focus(); } catch (e) {}
+      }, 50);
+    }
+  }
+
+  function closeModal(modal) {
+    if (!modal) return;
+    modal.hidden = true;
+    syncModalOpenState();
+    if (lastFocus && lastFocus.focus) {
+      try { lastFocus.focus(); } catch (e) {}
+    }
+    lastFocus = null;
+  }
+
+  function openLightbox(id, trigger) {
+    var t = findTrade(id);
+    if (!t || !t.screenshotUrl) return;
+    lightboxLastFocus = trigger || document.activeElement;
+    els.lightboxImg.src = t.screenshotUrl;
+    els.lightboxImg.classList.remove('zoomed');
+    els.lightboxImg.alt = 'Chart screenshot for ' + t.pair + ' ' + t.dir + ' trade on ' + friendlyDate(t.date);
+    els.lightboxTitle.textContent = t.pair + ' \u00b7 ' + friendlyDate(t.date);
+    els.lightboxTip.textContent = 'Tap image to zoom';
+    els.lightboxBody.scrollTop = 0;
+    els.lightboxBody.scrollLeft = 0;
+    els.lightbox.hidden = false;
+    syncModalOpenState();
+    setTimeout(function () {
+      try { els.lightboxClose.focus(); } catch (e) {}
+    }, 50);
+  }
+
+  function closeLightbox() {
+    if (!els.lightbox || els.lightbox.hidden) return;
+    els.lightbox.hidden = true;
+    try { els.lightboxImg.removeAttribute('src'); } catch (e) {}
+    els.lightboxImg.classList.remove('zoomed');
+    syncModalOpenState();
+    if (lightboxLastFocus && lightboxLastFocus.focus) {
+      try { lightboxLastFocus.focus(); } catch (e2) {}
+    }
+    lightboxLastFocus = null;
+  }
+
+  function toggleLightboxZoom() {
+    if (!els.lightboxImg) return;
+    var zoomed = els.lightboxImg.classList.toggle('zoomed');
+    els.lightboxTip.textContent = zoomed ? 'Tap image to fit screen' : 'Tap image to zoom';
+    if (!zoomed) {
+      els.lightboxBody.scrollTop = 0;
+      els.lightboxBody.scrollLeft = 0;
+    }
+  }
+
+  function toast(msg, kind) {
+    if (!els.toast) return;
+    els.toast.textContent = msg;
+    els.toast.className = 'toast show' + (kind ? ' ' + kind : '');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      els.toast.className = 'toast' + (kind ? ' ' + kind : '');
+    }, 2600);
+  }
+
+  /* ---------- PWA ---------- */
+
+  function roundRectPath(g, x, y, w, h, r) {
+    if (r > w / 2) r = w / 2;
+    if (r > h / 2) r = h / 2;
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+
+  function makeIcon(size) {
+    try {
+      var c = document.createElement('canvas');
+      c.width = size;
+      c.height = size;
+      var g = c.getContext('2d');
+      if (!g) return '';
+
+      var bg = g.createLinearGradient(0, 0, size, size);
+      bg.addColorStop(0, '#16323a');
+      bg.addColorStop(0.55, '#0d1a22');
+      bg.addColorStop(1, '#0a0e13');
+      roundRectPath(g, 0, 0, size, size, size * 0.22);
+      g.fillStyle = bg;
+      g.fill();
+
+      g.save();
+      roundRectPath(g, 0, 0, size, size, size * 0.22);
+      g.clip();
+
+      g.strokeStyle = 'rgba(45,212,191,0.10)';
+      g.lineWidth = Math.max(1, size * 0.006);
+      for (var r = 1; r < 4; r++) {
+        g.beginPath();
+        g.moveTo(0, size * r / 4);
+        g.lineTo(size, size * r / 4);
+        g.stroke();
+      }
+
+      var base = size * 0.74;
+      var bw = size * 0.105;
+      var gap = size * 0.06;
+      var startX = size * 0.245;
+      var heights = [0.16, 0.27, 0.21, 0.38];
+      var colors = ['#2dd4bf', '#4ade80', '#2dd4bf', '#4ade80'];
+      for (var i = 0; i < 4; i++) {
+        var h = heights[i] * size;
+        roundRectPath(g, startX + i * (bw + gap), base - h, bw, h, bw * 0.3);
+        g.fillStyle = colors[i];
+        g.fill();
+      }
+
+      g.strokeStyle = '#e9f0f7';
+      g.lineWidth = Math.max(2, size * 0.028);
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
+      g.beginPath();
+      g.moveTo(size * 0.20, size * 0.55);
+      g.lineTo(size * 0.38, size * 0.45);
+      g.lineTo(size * 0.56, size * 0.49);
+      g.lineTo(size * 0.78, size * 0.27);
+      g.stroke();
+
+      g.beginPath();
+      g.moveTo(size * 0.69, size * 0.26);
+      g.lineTo(size * 0.80, size * 0.25);
+      g.lineTo(size * 0.79, size * 0.36);
+      g.stroke();
+      g.restore();
+
+      return c.toDataURL('image/png');
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function buildManifest() {
+    if (!window.Blob || !window.URL || !URL.createObjectURL) return;
+    var icon192 = makeIcon(192);
+    var icon512 = makeIcon(512);
+    var icon180 = makeIcon(180);
+    var icons = [];
+    if (icon192) icons.push({ src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' });
+    if (icon512) {
+      icons.push({ src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any' });
+      icons.push({ src: icon512, sizes: '512x512', type: 'image/png', purpose: 'maskable' });
+    }
+    if (!icons.length) {
+      var favicon = document.querySelector('link[rel="icon"]');
+      if (favicon && favicon.href) {
+        icons.push({ src: favicon.href, sizes: 'any', type: 'image/svg+xml', purpose: 'any' });
+      }
+    }
+
+    var href = location.href.split('#')[0];
+    var scope = href.slice(0, href.lastIndexOf('/') + 1) || href;
+    var config = {
+      name: 'Trade Journal - Daily Discipline',
+      short_name: 'Trade Journal',
+      description: 'A private, cloud-synced trading journal with daily discipline guardrails.',
+      start_url: href,
+      scope: scope,
+      display: 'standalone',
+      orientation: 'portrait',
+      background_color: '#0a0e13',
+      theme_color: '#0a0e13',
+      icons: icons
+    };
+
+    var blob = new Blob([JSON.stringify(config)], { type: 'application/manifest+json' });
+    var link = document.createElement('link');
+    link.rel = 'manifest';
+    link.href = URL.createObjectURL(blob);
+    document.head.appendChild(link);
+
+    if (icon180) {
+      var apple = document.createElement('link');
+      apple.rel = 'apple-touch-icon';
+      apple.sizes = '180x180';
+      apple.href = icon180;
+      document.head.appendChild(apple);
+    }
+  }
+
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    if (location.protocol === 'file:') return;
+    var host = location.hostname;
+    var secure = location.protocol === 'https:' ||
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '::1' ||
+      host === '[::1]';
+    if (!secure) return;
+
+    // A single self-contained HTML file cannot host its own same-origin worker
+    // script. Register a sibling sw.js when one is deployed; skip quietly if not.
+    fetch('sw.js', { method: 'HEAD', cache: 'no-store' }).then(function (res) {
+      if (!res || !res.ok) return;
+      var ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (ct && ct.indexOf('javascript') === -1 && ct.indexOf('ecmascript') === -1) return;
+      return navigator.serviceWorker.register('sw.js').then(function () {
+        if (els.pwaFoot) els.pwaFoot.textContent = 'Offline app shell cached';
+      }).catch(function () {});
+    }).catch(function () {});
+  }
+
+  function isStandalone() {
+    try {
+      return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        window.navigator.standalone === true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function updatePwaHint() {
+    if (els.pwaFoot) {
+      els.pwaFoot.textContent = 'Trade Journal v2 \u00b7 Supabase sync';
+    }
+    if (!els.pwaHint) return;
+    if (location.protocol === 'file:') {
+      els.pwaHint.textContent = 'Running from a local file. Trades and screenshots sync to your Supabase account. To install full-screen, serve this page over localhost or HTTPS and use Add to Home Screen.';
+    } else if (isStandalone()) {
+      els.pwaHint.textContent = 'Installed - running full screen. Trades and screenshots sync to your Supabase account.';
+    } else {
+      els.pwaHint.textContent = 'Installable: open your browser menu and choose Add to Home Screen. Trades and screenshots sync to your Supabase account.';
+    }
+  }
+
+  function setupPWA() {
+    try { buildManifest(); } catch (e) {}
+    registerServiceWorker();
+    updatePwaHint();
+  }
+  function cacheEls() {
+    els.authGate = $('authGate');
+    els.loginForm = $('loginForm');
+    els.loginEmail = $('loginEmail');
+    els.loginPassword = $('loginPassword');
+    els.loginError = $('loginError');
+    els.loginBtn = $('loginBtn');
+    els.loginLabel = $('loginLabel');
+    els.loginSpin = $('loginSpin');
+    els.connBox = $('connBox');
+    els.loginUrlInput = $('loginUrlInput');
+    els.loginKeyInput = $('loginKeyInput');
+    els.loginCfgError = $('loginCfgError');
+    els.settingsBtn = $('settingsBtn');
+    els.tabLog = $('tabLog');
+    els.tabCal = $('tabCal');
+    els.logView = $('logView');
+    els.calendarView = $('calendarView');
+    els.summaryCard = $('summaryCard');
+    els.statTrades = $('statTrades');
+    els.statNet = $('statNet');
+    els.statWin = $('statWin');
+    els.statRR = $('statRR');
+    els.limitBanner = $('limitBanner');
+    els.dateMain = $('dateMain');
+    els.dateInput = $('dateInput');
+    els.formCard = $('formCard');
+    els.formTitle = $('formTitle');
+    els.formHint = $('formHint');
+    els.tradeForm = $('tradeForm');
+    els.pairInput = $('pairInput');
+    els.dirLong = $('dirLong');
+    els.dirShort = $('dirShort');
+    els.rrInput = $('rrInput');
+    els.pnlInput = $('pnlInput');
+    els.signBtn = $('signBtn');
+    els.notesInput = $('notesInput');
+    els.chartUrlInput = $('chartUrlInput');
+    els.screenshotInput = $('screenshotInput');
+    els.attachScreenshotBtn = $('attachScreenshotBtn');
+    els.screenshotPreview = $('screenshotPreview');
+    els.screenshotPreviewImg = $('screenshotPreviewImg');
+    els.screenshotMeta = $('screenshotMeta');
+    els.removeScreenshotBtn = $('removeScreenshotBtn');
+    els.submitBtn = $('submitBtn');
+    els.submitLabel = $('submitLabel');
+    els.submitSpin = $('submitSpin');
+    els.cancelBtn = $('cancelBtn');
+    els.formError = $('formError');
+    els.tradeList = $('tradeList');
+    els.listCount = $('listCount');
+    els.setupBody = $('setupBody');
+    els.setupFoot = $('setupFoot');
+    els.setupMeta = $('setupMeta');
+    els.calTitle = $('calTitle');
+    els.calMeta = $('calMeta');
+    els.calGrid = $('calGrid');
+    els.importFile = $('importFile');
+    els.settingsModal = $('settingsModal');
+    els.maxTradesInput = $('maxTradesInput');
+    els.defaultRRInput = $('defaultRRInput');
+    els.settingsError = $('settingsError');
+    els.accountEmail = $('accountEmail');
+    els.accountPill = $('accountPill');
+    els.cfgUrlInput = $('cfgUrlInput');
+    els.cfgKeyInput = $('cfgKeyInput');
+    els.cfgError = $('cfgError');
+    els.pwaHint = $('pwaHint');
+    els.pwaFoot = $('pwaFoot');
+    els.importModal = $('importModal');
+    els.importInfo = $('importInfo');
+    els.importMergeBtn = $('importMergeBtn');
+    els.importReplaceBtn = $('importReplaceBtn');
+    els.lightbox = $('lightboxModal');
+    els.lightboxBody = $('lightboxBody');
+    els.lightboxImg = $('lightboxImg');
+    els.lightboxTitle = $('lightboxTitle');
+    els.lightboxTip = $('lightboxTip');
+    els.lightboxClose = $('lightboxCloseBtn');
+    els.toast = $('toast');
+  }
+
+  function onDocumentClick(e) {
+    var el = e.target;
+    while (el && el !== document) {
+      if (el.getAttribute && el.getAttribute('data-act')) break;
+      el = el.parentNode;
+    }
+    if (!el || el === document || !el.getAttribute) return;
+    var act = el.getAttribute('data-act');
+
+    switch (act) {
+      case 'view':
+        switchView(el.getAttribute('data-view'));
+        break;
+      case 'prev-day':
+        setViewDate(shiftISO(viewDate, -1));
+        break;
+      case 'next-day':
+        setViewDate(shiftISO(viewDate, 1));
+        break;
+      case 'today':
+        setViewDate(todayISO());
+        break;
+      case 'pair-chip':
+        els.pairInput.value = el.getAttribute('data-pair') || '';
+        try { els.pairInput.focus(); } catch (err) {}
+        break;
+      case 'dir':
+        formDir = el.getAttribute('data-dir') === 'Short' ? 'Short' : 'Long';
+        renderFormState();
+        break;
+      case 'setup':
+        var setup = el.getAttribute('data-setup');
+        if (SETUPS.indexOf(setup) > -1) formSetup = setup;
+        renderFormState();
+        break;
+      case 'rr-chip':
+        els.rrInput.value = el.getAttribute('data-rr') || '';
+        break;
+      case 'sign':
+        pnlSign = pnlSign < 0 ? 1 : -1;
+        renderFormState();
+        break;
+      case 'cancel-edit':
+        cancelEdit();
+        break;
+      case 'pick-screenshot':
+        try { els.screenshotInput.click(); } catch (errPick) {}
+        break;
+      case 'remove-screenshot':
+        removeShot();
+        break;
+      case 'open-shot':
+        openLightbox(el.getAttribute('data-id'), el);
+        break;
+      case 'lightbox-close':
+        closeLightbox();
+        break;
+      case 'lightbox-zoom':
+        toggleLightboxZoom();
+        break;
+      case 'edit':
+        startEdit(el.getAttribute('data-id'));
+        break;
+      case 'delete':
+        deleteTrade(el.getAttribute('data-id'));
+        break;
+      case 'cal-prev':
+        calMonth = shiftMonth(calMonth || viewDate.slice(0, 7), -1);
+        renderCalendar();
+        break;
+      case 'cal-next':
+        calMonth = shiftMonth(calMonth || viewDate.slice(0, 7), 1);
+        renderCalendar();
+        break;
+      case 'cal-today':
+        calMonth = todayISO().slice(0, 7);
+        renderCalendar();
+        break;
+      case 'cal-day':
+        openDay(el.getAttribute('data-date'));
+        break;
+      case 'settings-open':
+        openSettings();
+        break;
+      case 'settings-save':
+        saveSettingsFromModal();
+        break;
+      case 'settings-cancel':
+        closeSettings();
+        break;
+      case 'sign-out':
+        signOut();
+        break;
+      case 'save-config-login':
+        saveConfigFrom('login');
+        break;
+      case 'save-config-settings':
+        saveConfigFrom('settings');
+        break;
+      case 'export-json':
+        exportJSON();
+        break;
+      case 'export-csv':
+        exportCSV();
+        break;
+      case 'import-open':
+        els.importFile.click();
+        break;
+      case 'import-merge':
+        doImport('merge');
+        break;
+      case 'import-replace':
+        doImport('replace');
+        break;
+      case 'import-cancel':
+        closeImport();
+        break;
+      default:
+        break;
+    }
+  }
+
+  function onKeydown(e) {
+    var key = e.key || '';
+    var code = e.keyCode || 0;
+    if (key === 'Escape' || code === 27) {
+      if (els.lightbox && !els.lightbox.hidden) {
+        closeLightbox();
+        return;
+      }
+      if (!els.settingsModal.hidden) {
+        closeSettings();
+        return;
+      }
+      if (!els.importModal.hidden) {
+        closeImport();
+        return;
+      }
+    }
+    if (key === 'Tab' || code === 9) {
+      var modal = (els.lightbox && !els.lightbox.hidden) ? els.lightbox :
+        (!els.settingsModal.hidden ? els.settingsModal : (!els.importModal.hidden ? els.importModal : null));
+      if (!modal) return;
+      var nodes = modal.querySelectorAll('button, input, [href], select, textarea');
+      var list = [];
+      for (var i = 0; i < nodes.length; i++) {
+        if (!nodes[i].disabled && nodes[i].offsetParent !== null) list.push(nodes[i]);
+      }
+      if (!list.length) return;
+      var first = list[0];
+      var last = list[list.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  }
+
+  function bindEvents() {
+    document.addEventListener('click', onDocumentClick);
+    document.addEventListener('keydown', onKeydown);
+
+    els.tradeForm.addEventListener('submit', onSubmit);
+    els.loginForm.addEventListener('submit', onLoginSubmit);
+
+    els.dateInput.addEventListener('change', function () {
+      setViewDate(this.value);
+    });
+
+    els.pairInput.addEventListener('input', function () {
+      var pos = this.selectionStart;
+      this.value = this.value.toUpperCase();
+      try { this.setSelectionRange(pos, pos); } catch (e) {}
+    });
+
+    els.pnlInput.addEventListener('input', function () {
+      var v = this.value;
+      if (/^\s*[\-\u2212]/.test(v)) {
+        pnlSign = -1;
+        this.value = v.replace(/^\s*[\-\u2212]/, '');
+      } else if (/^\s*\+/.test(v)) {
+        pnlSign = 1;
+        this.value = v.replace(/^\s*\+/, '');
+      }
+      renderFormState();
+    });
+
+    els.importFile.addEventListener('change', function () {
+      var file = this.files && this.files[0];
+      try { this.value = ''; } catch (e) {}
+      handleImportFile(file);
+    });
+
+    els.screenshotInput.addEventListener('change', function () {
+      var file = this.files && this.files[0];
+      try { this.value = ''; } catch (e) {}
+      attachShotFile(file);
+    });
+
+    els.settingsModal.addEventListener('click', function (e) {
+      if (e.target === this) closeSettings();
+    });
+    els.importModal.addEventListener('click', function (e) {
+      if (e.target === this) closeImport();
+    });
+    els.lightboxBody.addEventListener('click', function (e) {
+      if (e.target === els.lightboxBody) closeLightbox();
+    });
+
+    var pnl = els.pnlInput;
+    pnl.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') e.preventDefault();
+    });
+  }
+
+  async function init() {
+    cacheEls();
+    settings = loadSettings();
+    viewDate = todayISO();
+    calMonth = viewDate.slice(0, 7);
+    resetForm();
+    bindEvents();
+    syncModalOpenState();
+    renderAll();
+    setupPWA();
+    await bootCloud();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
