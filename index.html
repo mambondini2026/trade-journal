@@ -63,7 +63,7 @@
     appearance:none;
     touch-action:manipulation;
   }
-  input{
+  input,textarea{
     font:inherit;
     font-size:16px;
     min-height:48px;
@@ -76,8 +76,14 @@
     -webkit-appearance:none;
     appearance:none;
   }
-  input::placeholder{color:#60748a;}
-  button:focus-visible,input:focus-visible{outline:2px solid #38bdf8;outline-offset:2px;}
+  textarea{
+    min-height:96px;
+    padding:10px 12px;
+    line-height:1.45;
+    resize:vertical;
+  }
+  input::placeholder,textarea::placeholder{color:#60748a;}
+  button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #38bdf8;outline-offset:2px;}
   [hidden]{display:none !important;}
   .pos{color:var(--green) !important;}
   .neg{color:var(--red) !important;}
@@ -521,9 +527,21 @@
     border:1px solid rgba(255,255,255,.04);
     font-size:12.5px;
     color:#c6d3e1;
+    white-space:pre-wrap;
     overflow-wrap:anywhere;
     word-break:break-word;
   }
+  .note-editor{
+    margin-top:10px;
+    padding:10px;
+    border-radius:11px;
+    border:1px solid var(--line);
+    background:var(--card2);
+  }
+  .note-editor textarea{min-height:84px;}
+  .note-editor-actions{display:flex;gap:8px;margin-top:8px;}
+  .note-editor-actions .btn-primary{min-height:44px;font-size:13px;}
+  .note-editor-actions .btn-soft{min-height:44px;font-size:13px;}
   .trade-media{display:flex;flex-direction:column;gap:8px;margin-top:10px;}
   .chart-link{
     display:flex;
@@ -629,6 +647,7 @@
   }
   .trade-actions button:active{background:#141f2b;}
   .trade-actions button.danger{color:#fca5a5;border-color:rgba(248,113,113,.28);}
+  .trade-actions button.note{color:var(--accent);border-color:rgba(45,212,191,.3);}
   .empty{
     border:1px dashed var(--line2);
     border-radius:14px;
@@ -639,6 +658,72 @@
     background:rgba(255,255,255,.012);
   }
   .empty strong{display:block;color:var(--text);font-size:14px;margin-bottom:4px;}
+
+  /* Daily reflection */
+  #reflectionDate{color-scheme:dark;}
+  .reflection-status{
+    font-size:11.5px;
+    font-weight:700;
+    color:var(--accent);
+    white-space:nowrap;
+    opacity:0;
+    transition:opacity .18s ease;
+  }
+  .reflection-status.show{opacity:1;}
+  .reflection-history{
+    margin-top:14px;
+    padding-top:12px;
+    border-top:1px solid var(--line);
+  }
+  .reflection-list{
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    max-height:230px;
+    overflow-y:auto;
+    -webkit-overflow-scrolling:touch;
+  }
+  .reflection-item{
+    display:block;
+    width:100%;
+    min-height:48px;
+    padding:8px 10px;
+    border-radius:10px;
+    border:1px solid var(--line);
+    background:var(--card2);
+    color:var(--text);
+    text-align:left;
+  }
+  .reflection-item:active{background:#141f2b;}
+  .reflection-item.active{
+    border-color:var(--accent);
+    box-shadow:inset 0 0 0 1px rgba(45,212,191,.18);
+  }
+  .reflection-item-date{
+    display:block;
+    font-size:10px;
+    font-weight:700;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:3px;
+  }
+  .reflection-item-preview{
+    display:block;
+    font-size:12.5px;
+    color:#c6d3e1;
+    white-space:pre-wrap;
+    overflow-wrap:anywhere;
+    word-break:break-word;
+  }
+  .reflection-empty{
+    padding:10px;
+    border:1px dashed var(--line2);
+    border-radius:10px;
+    color:var(--muted);
+    font-size:12px;
+    text-align:center;
+  }
 
   /* Setup table */
   .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -4px;}
@@ -1186,8 +1271,8 @@
           </div>
 
           <div class="field">
-            <label class="label" for="notesInput">Notes <span class="opt">(optional)</span></label>
-            <input id="notesInput" type="text" maxlength="200" placeholder="e.g. Break and retest of London high" autocomplete="off">
+            <label class="label" for="tradeNotes">Notes <span class="opt">(optional)</span></label>
+            <textarea id="tradeNotes" rows="3" maxlength="5000" placeholder="Setup confluence, emotions, execution notes..."></textarea>
           </div>
 
           <div class="field">
@@ -1225,6 +1310,28 @@
         <span class="count-pill" id="listCount">0 trades</span>
       </div>
       <section id="tradeList" aria-label="Trades for the selected day"></section>
+
+      <section class="card reflection-card" aria-labelledby="reflectionTitle">
+        <div class="card-head">
+          <h2 id="reflectionTitle">Daily Reflection</h2>
+          <span class="reflection-status" id="reflectionStatus" role="status" aria-live="polite"></span>
+        </div>
+        <div class="field">
+          <label class="label" for="reflectionDate">Reflection Date</label>
+          <input type="date" id="reflectionDate">
+        </div>
+        <div class="field">
+          <label class="label" for="dailyReflectionText">Journal Entry</label>
+          <textarea id="dailyReflectionText" rows="5" maxlength="10000" placeholder="Pre-market bias, rule adherence, emotional state, key takeaway..."></textarea>
+        </div>
+        <div class="actions-row">
+          <button type="button" class="btn-primary" id="saveReflectionBtn" data-act="reflection-save">Save Reflection</button>
+        </div>
+        <div class="reflection-history">
+          <span class="label">Past Reflections</span>
+          <div class="reflection-list" id="reflectionList"></div>
+        </div>
+      </section>
 
       <section class="card" aria-labelledby="setupTitle">
         <div class="card-head">
@@ -1465,6 +1572,9 @@
   var INSERT_CHUNK = 100;
 
   var SETTINGS_KEY = 'daily_trade_journal_settings_v2';
+  var REFLECTIONS_KEY = 'dailyReflections';
+  var MAX_NOTES = 5000;
+  var MAX_REFLECTION = 10000;
 
   var WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   var MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -1472,11 +1582,14 @@
   var DEFAULT_SETTINGS = { maxTrades: 3, defaultRR: 3 };
 
   var trades = [];
+  var reflections = {};
   var settings = { maxTrades: DEFAULT_SETTINGS.maxTrades, defaultRR: DEFAULT_SETTINGS.defaultRR };
   var viewDate = '';
   var calMonth = '';
   var currentView = 'log';
   var editingId = null;
+  var noteEditingId = null;
+  var noteSaving = false;
   var formOpen = false;
   var formDir = 'Long';
   var formSetup = 'A';
@@ -1492,6 +1605,7 @@
   var lastFocus = null;
   var lightboxLastFocus = null;
   var toastTimer = null;
+  var reflectionStatusTimer = null;
   var cloud = null;
   var cloudGen = 0;
   var cloudConfig = { url: '', key: '' };
@@ -1715,7 +1829,10 @@
     var pnl = toNum(raw.pnl != null ? raw.pnl : (raw.profitLoss != null ? raw.profitLoss : (raw.pl != null ? raw.pl : raw.pnlUsd)));
     if (!isFinite(pnl)) pnl = 0;
 
-    var notes = String(raw.notes == null ? '' : raw.notes).replace(/\s+/g, ' ').trim().slice(0, 200);
+    var notes = String(raw.notes == null ? '' : raw.notes)
+      .replace(/\r\n?/g, '\n')
+      .trim()
+      .slice(0, MAX_NOTES);
 
     var chartUrl = String(raw.chartUrl == null ? '' : raw.chartUrl).trim();
     if (chartUrl && (!isValidChartUrl(chartUrl) || chartUrl.length > 1000)) chartUrl = '';
@@ -1779,6 +1896,122 @@
     } catch (e) {
       return null;
     }
+  }
+
+  /* ---------- daily reflections (localStorage) ---------- */
+
+  function isValidDateKey(iso) {
+    return typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(iso) && !!parseISO(iso);
+  }
+
+  function normalizeReflections(raw) {
+    var out = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    for (var k in raw) {
+      if (!Object.prototype.hasOwnProperty.call(raw, k)) continue;
+      if (!isValidDateKey(k)) continue;
+      var v = raw[k];
+      var text = typeof v === 'string' ? v
+        : (v && typeof v === 'object' && typeof v.text === 'string' ? v.text : '');
+      text = text.replace(/\r\n?/g, '\n').trim().slice(0, MAX_REFLECTION);
+      if (!text) continue;
+      var updatedAt = v && typeof v === 'object' && typeof v.updatedAt === 'string' ? v.updatedAt : '';
+      out[k] = { text: text, updatedAt: updatedAt };
+    }
+    return out;
+  }
+
+  function loadReflections() {
+    reflections = {};
+    try {
+      var raw = window.localStorage.getItem(REFLECTIONS_KEY);
+      if (raw) reflections = normalizeReflections(JSON.parse(raw));
+    } catch (e) {
+      reflections = {};
+    }
+    return reflections;
+  }
+
+  function storeReflections() {
+    try {
+      window.localStorage.setItem(REFLECTIONS_KEY, JSON.stringify(reflections));
+      return true;
+    } catch (e) {
+      toast('Could not save reflections in this browser', 'bad');
+      return false;
+    }
+  }
+
+  function setReflectionStatus(msg) {
+    if (!els.reflectionStatus) return;
+    if (reflectionStatusTimer) {
+      clearTimeout(reflectionStatusTimer);
+      reflectionStatusTimer = null;
+    }
+    els.reflectionStatus.textContent = msg || '';
+    els.reflectionStatus.classList.toggle('show', !!msg);
+    if (msg) {
+      reflectionStatusTimer = setTimeout(function () {
+        reflectionStatusTimer = null;
+        if (!els.reflectionStatus) return;
+        els.reflectionStatus.classList.remove('show');
+        els.reflectionStatus.textContent = '';
+      }, 2400);
+    }
+  }
+
+  function renderReflectionList(activeDate) {
+    if (!els.reflectionList) return;
+    var keys = Object.keys(reflections).sort().reverse();
+    var html = '';
+    for (var i = 0; i < keys.length; i++) {
+      var iso = keys[i];
+      var entry = reflections[iso];
+      var text = entry && entry.text ? entry.text : '';
+      if (!text) continue;
+      var preview = text.length > 180 ? text.slice(0, 180) + '\u2026' : text;
+      html += '<button type="button" class="reflection-item' + (iso === activeDate ? ' active' : '') + '" data-act="reflection-open" data-date="' + esc(iso) + '">' +
+        '<span class="reflection-item-date">' + esc(friendlyDate(iso)) + '</span>' +
+        '<span class="reflection-item-preview">' + esc(preview) + '</span>' +
+      '</button>';
+    }
+    els.reflectionList.innerHTML = html || '<div class="reflection-empty">No saved reflections yet.</div>';
+  }
+
+  function loadReflectionForDate(iso) {
+    if (!iso && els.reflectionDate) iso = els.reflectionDate.value;
+    var valid = isValidDateKey(iso);
+    if (valid && els.reflectionDate) els.reflectionDate.value = iso;
+    var entry = valid ? reflections[iso] : null;
+    if (els.dailyReflectionText) els.dailyReflectionText.value = entry && entry.text ? entry.text : '';
+    setReflectionStatus('');
+    renderReflectionList(valid ? iso : '');
+  }
+
+  function saveReflection() {
+    if (!els.reflectionDate || !els.dailyReflectionText) return;
+    var iso = els.reflectionDate.value;
+    if (!isValidDateKey(iso)) {
+      toast('Pick a valid date for the reflection', 'bad');
+      return;
+    }
+    var text = els.dailyReflectionText.value.replace(/\r\n?/g, '\n').trim().slice(0, MAX_REFLECTION);
+    if (text) {
+      reflections[iso] = { text: text, updatedAt: new Date().toISOString() };
+    } else {
+      delete reflections[iso];
+    }
+    if (!storeReflections()) return;
+    renderReflectionList(iso);
+    setReflectionStatus(text ? 'Saved \u2713' : 'Cleared');
+  }
+
+  function openReflection(iso) {
+    if (!isValidDateKey(iso)) return;
+    loadReflectionForDate(iso);
+    try {
+      if (els.dailyReflectionText) els.dailyReflectionText.focus({ preventScroll: true });
+    } catch (e) {}
   }
 
   /* ---------- cloud config ---------- */
@@ -2595,10 +2828,21 @@
         '<div class="trade-meta"><span>R:R ' + esc(rrText(t.rr)) + '</span>' +
           (time ? '<span class="dot">&middot;</span><span>' + esc(time) + '</span>' : '') +
         '</div>' +
-        (t.notes ? '<p class="trade-notes">' + esc(t.notes) + '</p>' : '') +
+        (t.notes && noteEditingId !== t.id ? '<p class="trade-notes">' + esc(t.notes) + '</p>' : '') +
+        (noteEditingId === t.id
+          ? '<div class="note-editor">' +
+              '<label class="label" for="noteEdit_' + esc(t.id) + '">Note</label>' +
+              '<textarea id="noteEdit_' + esc(t.id) + '" rows="3" maxlength="' + MAX_NOTES + '" placeholder="Setup confluence, emotions, execution notes...">' + esc(t.notes || '') + '</textarea>' +
+              '<div class="note-editor-actions">' +
+                '<button type="button" class="btn-primary" data-act="note-save" data-id="' + esc(t.id) + '">Save Note</button>' +
+                '<button type="button" class="btn-soft" data-act="note-cancel">Cancel</button>' +
+              '</div>' +
+            '</div>'
+          : '') +
         renderTradeMedia(t) +
         '<div class="trade-actions">' +
           '<button type="button" data-act="edit" data-id="' + esc(t.id) + '">Edit</button>' +
+          '<button type="button" class="note" data-act="note-edit" data-id="' + esc(t.id) + '">Add/Edit Note</button>' +
           '<button type="button" class="danger" data-act="delete" data-id="' + esc(t.id) + '">Delete</button>' +
         '</div>' +
       '</article>';
@@ -2831,6 +3075,7 @@
 
   function resetForm() {
     editingId = null;
+    noteEditingId = null;
     formDir = 'Long';
     formSetup = 'A';
     pnlSign = 1;
@@ -2838,7 +3083,7 @@
     els.pairInput.value = '';
     els.rrInput.value = String(settings.defaultRR);
     els.pnlInput.value = '';
-    els.notesInput.value = '';
+    if (els.tradeNotes) els.tradeNotes.value = '';
     els.chartUrlInput.value = '';
     try { els.screenshotInput.value = ''; } catch (e) {}
     renderScreenshotPreview();
@@ -2849,6 +3094,7 @@
   function startEdit(id) {
     var t = findTrade(id);
     if (!t) return;
+    noteEditingId = null;
     formOpen = true;
     editingId = t.id;
     viewDate = t.date;
@@ -2862,7 +3108,7 @@
     els.pairInput.value = t.pair;
     els.rrInput.value = String(t.rr > 0 ? t.rr : settings.defaultRR);
     els.pnlInput.value = t.pnl === 0 ? '0' : String(Math.abs(t.pnl));
-    els.notesInput.value = t.notes;
+    if (els.tradeNotes) els.tradeNotes.value = t.notes || '';
     els.chartUrlInput.value = t.chartUrl || '';
     try { els.screenshotInput.value = ''; } catch (e) {}
     renderScreenshotPreview();
@@ -2889,7 +3135,10 @@
     }
     var wasEditing = !!editingId;
     if (wasEditing) { formOpen = false; resetForm(); }
+    noteEditingId = null;
     viewDate = iso;
+    if (els.reflectionDate) els.reflectionDate.value = iso;
+    loadReflectionForDate(iso);
     if (currentView === 'calendar') calMonth = iso.slice(0, 7);
     renderAll();
     if (wasEditing) toast('Edit cancelled - date changed');
@@ -2914,7 +3163,10 @@
   function openDay(iso) {
     if (!parseISO(iso)) return;
     if (editingId) { formOpen = false; resetForm(); }
+    noteEditingId = null;
     viewDate = iso;
+    if (els.reflectionDate) els.reflectionDate.value = iso;
+    loadReflectionForDate(iso);
     calMonth = iso.slice(0, 7);
     switchView('log');
     renderAll();
@@ -2963,7 +3215,7 @@
       return;
     }
     var pnl = round2(pnlSign * pnlAbs);
-    var notes = els.notesInput.value.replace(/\s+/g, ' ').trim().slice(0, 200);
+    var notes = document.getElementById('tradeNotes')?.value.trim() || '';
 
     var chartUrl = els.chartUrlInput.value.trim();
     if (chartUrl) {
@@ -3070,6 +3322,69 @@
     toast(wasEditing ? 'Trade updated' : 'Trade saved', 'good');
   }
 
+  function startNoteEdit(id) {
+    var t = findTrade(id);
+    if (!t || noteSaving) return;
+    noteEditingId = id;
+    renderList();
+    setTimeout(function () {
+      var ta = document.getElementById('noteEdit_' + id);
+      if (!ta) return;
+      try { ta.focus({ preventScroll: true }); } catch (e) {}
+      try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e2) {}
+    }, 30);
+  }
+
+  function cancelNoteEdit() {
+    if (!noteEditingId) return;
+    noteEditingId = null;
+    renderList();
+  }
+
+  async function saveNote(id) {
+    if (noteSaving) return;
+    var t = findTrade(id);
+    if (!t) {
+      noteEditingId = null;
+      renderList();
+      return;
+    }
+    var ta = document.getElementById('noteEdit_' + id);
+    var notes = (ta ? ta.value.trim() : '').slice(0, MAX_NOTES);
+    var updated = {
+      id: t.id,
+      date: t.date,
+      pair: t.pair,
+      dir: t.dir,
+      setup: t.setup,
+      rr: t.rr,
+      pnl: t.pnl,
+      notes: notes,
+      chartUrl: t.chartUrl || '',
+      screenshotUrl: t.screenshotUrl || '',
+      createdAt: t.createdAt,
+      updatedAt: new Date().toISOString()
+    };
+    if (t.legacyShot) updated.legacyShot = t.legacyShot;
+
+    noteSaving = true;
+    try {
+      await dbSaveTrade(updated);
+    } catch (err) {
+      noteSaving = false;
+      toast('Could not save note: ' + errText(err), 'bad');
+      return;
+    }
+    noteSaving = false;
+
+    var idx = trades.indexOf(t);
+    if (idx > -1) trades[idx] = updated;
+    else trades.push(updated);
+    noteEditingId = null;
+    renderAll();
+    toast(notes ? 'Note saved' : 'Note cleared', 'good');
+  }
+
   async function deleteTrade(id) {
     var t = findTrade(id);
     if (!t) return;
@@ -3091,6 +3406,7 @@
     if (t.screenshotUrl) await deleteScreenshotFile(t.screenshotUrl);
 
     trades = trades.filter(function (x) { return x.id !== id; });
+    if (noteEditingId === id) noteEditingId = null;
     if (editingId === id) resetForm();
     renderAll();
     toast('Trade deleted');
@@ -3169,7 +3485,7 @@
       setup: t.setup,
       rr: t.rr,
       pnl: t.pnl,
-      notes: t.notes,
+      notes: t.notes || '',
       chartUrl: t.chartUrl || '',
       screenshotUrl: t.screenshotUrl || '',
       createdAt: t.createdAt,
@@ -3183,7 +3499,8 @@
       version: 2,
       exportedAt: new Date().toISOString(),
       settings: { maxTradesPerDay: settings.maxTrades, defaultRR: settings.defaultRR },
-      trades: trades.map(tradeForExport)
+      trades: trades.map(tradeForExport),
+      dailyReflections: reflections
     };
     if (download('trade-journal-' + todayISO() + '.json', JSON.stringify(payload, null, 2), 'application/json')) {
       toast('JSON backup exported (' + trades.length + ' trades)', 'good');
@@ -3199,7 +3516,7 @@
     for (var i = 0; i < sorted.length; i++) {
       var t = sorted[i];
       rows.push([
-        t.date, t.pair, t.dir, t.setup, String(t.rr), String(t.pnl), t.notes,
+        t.date, t.pair, t.dir, t.setup, String(t.rr), String(t.pnl), t.notes || '',
         t.chartUrl || '', t.screenshotUrl || '', t.createdAt
       ]);
     }
@@ -3252,8 +3569,18 @@
       if (data && !Array.isArray(data) && data.settings && typeof data.settings === 'object') {
         importedSettings = normalizeSettings(data.settings);
       }
-      pendingImport = { trades: valid, settings: importedSettings, skipped: skipped };
-      showImportModal(valid.length, skipped);
+      var importedReflections = null;
+      if (data && !Array.isArray(data) && data.dailyReflections &&
+          typeof data.dailyReflections === 'object' && !Array.isArray(data.dailyReflections)) {
+        importedReflections = normalizeReflections(data.dailyReflections);
+      }
+      pendingImport = {
+        trades: valid,
+        settings: importedSettings,
+        skipped: skipped,
+        reflections: importedReflections
+      };
+      showImportModal(valid.length, skipped, importedReflections ? Object.keys(importedReflections).length : 0);
     };
     reader.onerror = function () {
       toast('Could not read that file', 'bad');
@@ -3261,17 +3588,20 @@
     reader.readAsText(file);
   }
 
-  function showImportModal(count, skipped) {
+  function showImportModal(count, skipped, reflectionCount) {
+    var parts = [];
+    if (count) parts.push(count + ' valid trade' + (count === 1 ? '' : 's'));
+    if (reflectionCount) parts.push(reflectionCount + ' daily reflection' + (reflectionCount === 1 ? '' : 's'));
     var info;
-    if (count) {
-      info = 'Found ' + count + ' valid trade' + (count === 1 ? '' : 's') +
-        (skipped ? ' (' + skipped + ' skipped)' : '') +
-        '. Merge keeps your journal and adds or updates trades from the file. Replace overwrites your cloud journal.';
+    if (parts.length) {
+      info = 'Found ' + parts.join(' and ') +
+        (skipped ? ' (' + skipped + ' invalid trades skipped)' : '') +
+        '. Merge keeps your journal and adds or updates entries from the file. Replace overwrites your cloud journal and local reflections.';
     } else {
-      info = 'No valid trades were found in that file.' + (skipped ? ' ' + skipped + ' entries were skipped.' : '');
+      info = 'No valid trades or reflections were found in that file.' + (skipped ? ' ' + skipped + ' entries were skipped.' : '');
     }
     els.importInfo.textContent = info;
-    var canImport = count > 0;
+    var canImport = count > 0 || reflectionCount > 0;
     els.importMergeBtn.hidden = !canImport;
     els.importReplaceBtn.hidden = !canImport;
     openModal(els.importModal);
@@ -3286,46 +3616,82 @@
   async function doImport(mode) {
     if (!pendingImport) return;
     var imp = pendingImport;
-    var incoming = imp.trades;
-    if (!incoming.length) return;
+    var incoming = imp.trades || [];
+    var hasTrades = incoming.length > 0;
+    var incomingReflections = imp.reflections ? normalizeReflections(imp.reflections) : null;
+    if (!hasTrades && !incomingReflections) return;
     var oldDefault = settings.defaultRR;
     var nextTrades;
 
-    if (mode === 'replace') {
-      nextTrades = incoming.slice();
-    } else {
-      nextTrades = trades.slice();
-      var index = Object.create(null);
-      for (var i = 0; i < nextTrades.length; i++) index[nextTrades[i].id] = i;
-      for (var k = 0; k < incoming.length; k++) {
-        var t = incoming[k];
-        if (index[t.id] == null) {
-          nextTrades.push(t);
-          index[t.id] = nextTrades.length - 1;
-        } else {
-          var current = nextTrades[index[t.id]];
-          var curTime = Date.parse(current.updatedAt || current.createdAt) || 0;
-          var incTime = Date.parse(t.updatedAt || t.createdAt) || 0;
-          if (incTime > curTime) nextTrades[index[t.id]] = t;
+    if (hasTrades) {
+      if (mode === 'replace') {
+        nextTrades = incoming.slice();
+      } else {
+        nextTrades = trades.slice();
+        var index = Object.create(null);
+        for (var i = 0; i < nextTrades.length; i++) index[nextTrades[i].id] = i;
+        for (var k = 0; k < incoming.length; k++) {
+          var t = incoming[k];
+          if (index[t.id] == null) {
+            nextTrades.push(t);
+            index[t.id] = nextTrades.length - 1;
+          } else {
+            var current = nextTrades[index[t.id]];
+            var curTime = Date.parse(current.updatedAt || current.createdAt) || 0;
+            var incTime = Date.parse(t.updatedAt || t.createdAt) || 0;
+            if (incTime > curTime) nextTrades[index[t.id]] = t;
+          }
         }
       }
-    }
 
-    try {
-      listLoading = true;
-      renderList();
-      await uploadLegacyShots(nextTrades);
-      if (mode === 'replace') await dbReplaceAll(nextTrades);
-      else await dbUpsertMany(nextTrades);
-    } catch (err) {
+      try {
+        listLoading = true;
+        renderList();
+        await uploadLegacyShots(nextTrades);
+        if (mode === 'replace') await dbReplaceAll(nextTrades);
+        else await dbUpsertMany(nextTrades);
+      } catch (err) {
+        listLoading = false;
+        renderList();
+        toast('Could not import into your account: ' + errText(err), 'bad');
+        return;
+      }
       listLoading = false;
-      renderList();
-      toast('Could not import into your account: ' + errText(err), 'bad');
-      return;
+      trades = nextTrades;
     }
-    listLoading = false;
 
-    trades = nextTrades;
+    if (incomingReflections) {
+      if (mode === 'replace') {
+        reflections = incomingReflections;
+      } else {
+        var merged = {};
+        var key;
+        for (key in reflections) {
+          if (Object.prototype.hasOwnProperty.call(reflections, key)) {
+            merged[key] = {
+              text: reflections[key].text,
+              updatedAt: reflections[key].updatedAt || ''
+            };
+          }
+        }
+        for (key in incomingReflections) {
+          if (!Object.prototype.hasOwnProperty.call(incomingReflections, key)) continue;
+          var incRef = incomingReflections[key];
+          var curRef = merged[key];
+          if (!curRef) {
+            merged[key] = incRef;
+          } else {
+            var curRefTime = Date.parse(curRef.updatedAt || '') || 0;
+            var incRefTime = Date.parse(incRef.updatedAt || '') || 0;
+            if (incRefTime >= curRefTime) merged[key] = incRef;
+          }
+        }
+        reflections = merged;
+      }
+      storeReflections();
+      loadReflectionForDate(els.reflectionDate ? els.reflectionDate.value : viewDate);
+    }
+
     if (mode === 'replace' && imp.settings) {
       settings = normalizeSettings(imp.settings);
       saveSettings();
@@ -3338,7 +3704,13 @@
 
     closeImport();
     renderAll();
-    toast((mode === 'replace' ? 'Journal replaced with ' : 'Merged ') + incoming.length + ' trades', 'good');
+    var parts = [];
+    if (hasTrades) parts.push(incoming.length + (incoming.length === 1 ? ' trade' : ' trades'));
+    if (incomingReflections) {
+      var refCount = Object.keys(incomingReflections).length;
+      parts.push(refCount + (refCount === 1 ? ' reflection' : ' reflections'));
+    }
+    toast((mode === 'replace' ? 'Restored ' : 'Merged ') + parts.join(' and '), 'good');
   }
 
   /* ---------- modal helpers / toast ---------- */
@@ -3640,7 +4012,7 @@
     els.rrInput = $('rrInput');
     els.pnlInput = $('pnlInput');
     els.signBtn = $('signBtn');
-    els.notesInput = $('notesInput');
+    els.tradeNotes = $('tradeNotes');
     els.chartUrlInput = $('chartUrlInput');
     els.screenshotInput = $('screenshotInput');
     els.attachScreenshotBtn = $('attachScreenshotBtn');
@@ -3655,6 +4027,11 @@
     els.formError = $('formError');
     els.tradeList = $('tradeList');
     els.listCount = $('listCount');
+    els.reflectionDate = $('reflectionDate');
+    els.dailyReflectionText = $('dailyReflectionText');
+    els.reflectionStatus = $('reflectionStatus');
+    els.reflectionList = $('reflectionList');
+    els.saveReflectionBtn = $('saveReflectionBtn');
     els.setupBody = $('setupBody');
     els.setupFoot = $('setupFoot');
     els.setupMeta = $('setupMeta');
@@ -3766,6 +4143,15 @@
       case 'edit':
         startEdit(el.getAttribute('data-id'));
         break;
+      case 'note-edit':
+        startNoteEdit(el.getAttribute('data-id'));
+        break;
+      case 'note-save':
+        saveNote(el.getAttribute('data-id'));
+        break;
+      case 'note-cancel':
+        cancelNoteEdit();
+        break;
       case 'delete':
         deleteTrade(el.getAttribute('data-id'));
         break;
@@ -3819,6 +4205,12 @@
         break;
       case 'import-cancel':
         closeImport();
+        break;
+      case 'reflection-save':
+        saveReflection();
+        break;
+      case 'reflection-open':
+        openReflection(el.getAttribute('data-date'));
         break;
       default:
         break;
@@ -3899,6 +4291,12 @@
       handleImportFile(file);
     });
 
+    if (els.reflectionDate) {
+      els.reflectionDate.addEventListener('change', function () {
+        loadReflectionForDate(this.value);
+      });
+    }
+
     els.screenshotInput.addEventListener('change', function () {
       var file = this.files && this.files[0];
       try { this.value = ''; } catch (e) {}
@@ -3923,6 +4321,7 @@
 
   async function init() {
     cacheEls();
+    loadReflections();
     settings = loadSettings();
     viewDate = todayISO();
     calMonth = viewDate.slice(0, 7);
@@ -3930,6 +4329,8 @@
     bindEvents();
     syncModalOpenState();
     renderAll();
+    if (els.reflectionDate) els.reflectionDate.value = viewDate;
+    loadReflectionForDate(viewDate);
     setupPWA();
     await bootCloud();
   }
