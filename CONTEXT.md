@@ -50,9 +50,16 @@ create table if not exists public.trade_comments (
   created_at timestamptz not null default now()
 );
 
+grant select, insert, update, delete on table public.trade_comments
+  to authenticated;
+
 alter table public.trade_comments enable row level security;
 
-create policy "own trade comments" on public.trade_comments
+drop policy if exists "own trade comments" on public.trade_comments;
+drop policy if exists "Users can manage their own trade comments" on public.trade_comments;
+
+create policy "Users can manage their own trade comments"
+  on public.trade_comments
   for all to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
