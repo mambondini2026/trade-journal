@@ -233,6 +233,48 @@
   .acct-pill.live{color:var(--green);background:rgba(74,222,128,.1);border-color:rgba(74,222,128,.3);}
   .acct-pill.demo{color:var(--amber);background:rgba(251,191,36,.1);border-color:rgba(251,191,36,.3);}
 
+  /* Offline / sync status pill + pending badge */
+  .sync-pill{
+    flex:0 0 auto;
+    align-self:stretch;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-height:48px;
+    padding:0 12px;
+    border-radius:14px;
+    border:1px solid var(--line);
+    background:var(--card2);
+    font-size:11px;
+    font-weight:800;
+    letter-spacing:.01em;
+    color:var(--muted);
+    white-space:nowrap;
+    max-width:160px;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    font-variant-numeric:tabular-nums;
+  }
+  .sync-pill.synced{color:var(--green);border-color:rgba(74,222,128,.35);background:rgba(74,222,128,.08);}
+  .sync-pill.offline{color:var(--amber);border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.08);}
+  .sync-pill.syncing{color:var(--accent);border-color:rgba(45,212,191,.4);background:rgba(45,212,191,.08);}
+  .sync-pill:active{filter:brightness(1.15);}
+  .pending-badge{
+    display:inline-flex;
+    align-items:center;
+    gap:3px;
+    font-size:9.5px;
+    font-weight:800;
+    letter-spacing:.04em;
+    text-transform:uppercase;
+    padding:2px 7px;
+    border-radius:999px;
+    color:var(--amber);
+    background:rgba(251,191,36,.1);
+    border:1px solid rgba(251,191,36,.32);
+    white-space:nowrap;
+  }
+
   /* Setup comments */
   .comment-summary-btn{
     width:100%;
@@ -1373,6 +1415,7 @@
         <button type="button" data-act="account-mode" data-mode="live" aria-pressed="true">Live</button>
         <button type="button" data-act="account-mode" data-mode="demo" aria-pressed="false">Demo</button>
       </div>
+      <button type="button" class="sync-pill synced" id="syncPill" data-act="sync-now" aria-label="Sync status. Tap to sync now." title="Tap to sync now">&#128994; Synced</button>
     </div>
     <div class="demo-banner" id="demoBanner" hidden>Demo account mode &middot; not live money</div>
     <div class="view-toggle" role="tablist" aria-label="Journal view">
@@ -1903,6 +1946,11 @@
   var CFG_KEY = 'trade_journal_supabase_v1';
   var ACCOUNT_MODE_KEY = 'trade_journal_account_mode_v1';
   var MIGRATED_KEY = 'trade_journal_cloud_migrated_v1';
+  var CACHED_USER_KEY = 'trade_journal_cached_user_v1';
+  var CACHE_TRADES_KEY = 'trade_journal_cache_trades_v1';
+  var CACHE_COMMENTS_KEY = 'trade_journal_cache_comments_v1';
+  var SYNC_QUEUE_KEY = 'trade_journal_sync_queue_v1';
+  var AUTH_TIMEOUT_MS = 5000;
   var MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
   var INSERT_CHUNK = 100;
 
@@ -1957,6 +2005,12 @@
   var cloudConfig = { url: '', key: '' };
   var authUser = null;
   var session = null;
+  var cachedUser = null;
+  var realSession = false;
+  var snapshotLoaded = false;
+  var syncQueue = [];
+  var syncing = false;
+  var syncDegraded = false;
   var els = {};
 
   /* ---------- utilities ---------- */
@@ -2559,6 +2613,453 @@
     }
   }
 
+  /* ---------- offline-first storage, cache & sync queue ---------- */
+
+  function readJSON(key, fallback) {
+    try {
+      var raw = window.localStorage.getItem(key);
+      if (!raw) return fallback;
+      return JSON.parse(raw);
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function writeJSON(key, value) {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function withTimeout(promise, ms) {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        reject(new Error('timeout'));
+      }, ms);
+      Promise.resolve(promise).then(function (value) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(value);
+      }, function (err) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        reject(err);
+      });
+    });
+  }
+
+  function genUuid() {
+    try {
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+    } catch (e) {}
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+      var r = Math.random() * 16 | 0;
+      var v = c === 'x' ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
+  }
+
+  /* Cached lightweight user profile: { id, email } */
+  function loadCachedUser() {
+    var u = readJSON(CACHED_USER_KEY, null);
+    if (!u || typeof u !== 'object' || !u.id) return null;
+    return { id: String(u.id), email: String(u.email || '') };
+  }
+
+  function saveCachedUser(user) {
+    if (!user || !user.id) return;
+    cachedUser = { id: String(user.id), email: String(user.email || '') };
+    writeJSON(CACHED_USER_KEY, cachedUser);
+  }
+
+  function clearCachedUser() {
+    cachedUser = null;
+    try { window.localStorage.removeItem(CACHED_USER_KEY); } catch (e) {}
+  }
+
+  /* Local snapshot cache scoped to user.id */
+  function flattenComments() {
+    var out = [];
+    for (var k in tradeComments) {
+      if (!Object.prototype.hasOwnProperty.call(tradeComments, k)) continue;
+      var list = tradeComments[k] || [];
+      for (var i = 0; i < list.length; i++) out.push(list[i]);
+    }
+    return out;
+  }
+
+  function saveTradesCache() {
+    if (!authUser || !authUser.id) return;
+    writeJSON(CACHE_TRADES_KEY, {
+      userId: String(authUser.id),
+      updatedAt: new Date().toISOString(),
+      trades: trades
+    });
+  }
+
+  function saveCommentsCache() {
+    if (!authUser || !authUser.id) return;
+    writeJSON(CACHE_COMMENTS_KEY, {
+      userId: String(authUser.id),
+      updatedAt: new Date().toISOString(),
+      comments: flattenComments()
+    });
+  }
+
+  function saveLocalSnapshot() {
+    saveTradesCache();
+    saveCommentsCache();
+  }
+
+  function loadLocalSnapshot(userId) {
+    if (!userId) return false;
+    var uid = String(userId);
+    var tc = readJSON(CACHE_TRADES_KEY, null);
+    var cc = readJSON(CACHE_COMMENTS_KEY, null);
+    var loaded = false;
+    if (tc && String(tc.userId) === uid && Array.isArray(tc.trades)) {
+      var out = [];
+      for (var i = 0; i < tc.trades.length; i++) {
+        var t = normalizeTrade(tc.trades[i]);
+        if (t) out.push(t);
+      }
+      trades = out;
+      snapshotLoaded = true;
+      loaded = true;
+    }
+    if (cc && String(cc.userId) === uid && Array.isArray(cc.comments)) {
+      rebuildCommentsMap(cc.comments);
+    } else if (loaded) {
+      rebuildCommentsMap([]);
+    }
+    return loaded;
+  }
+
+  /* Persistent sync queue: trade upserts/deletes, comment inserts/deletes */
+  function loadSyncQueue() {
+    var q = readJSON(SYNC_QUEUE_KEY, []);
+    if (!Array.isArray(q)) q = [];
+    var out = [];
+    for (var i = 0; i < q.length; i++) {
+      var op = q[i];
+      if (!op || typeof op !== 'object' || !op.type) continue;
+      if (!op.id) op.id = 'op_' + uid() + Math.random().toString(36).slice(2, 7);
+      out.push(op);
+    }
+    syncQueue = out;
+    return syncQueue;
+  }
+
+  function saveSyncQueue() {
+    writeJSON(SYNC_QUEUE_KEY, syncQueue);
+  }
+
+  function queueForCurrentUser() {
+    var uidNow = authUser && authUser.id ? String(authUser.id) : '';
+    if (!uidNow) return [];
+    var out = [];
+    for (var i = 0; i < syncQueue.length; i++) {
+      if (String(syncQueue[i].userId) === uidNow) out.push(syncQueue[i]);
+    }
+    return out;
+  }
+
+  function pendingCount() {
+    return queueForCurrentUser().length;
+  }
+
+  function isTradePending(tradeId) {
+    var uidNow = authUser && authUser.id ? String(authUser.id) : '';
+    if (!uidNow) return false;
+    for (var i = 0; i < syncQueue.length; i++) {
+      var op = syncQueue[i];
+      if (String(op.userId) !== uidNow) continue;
+      if (String(op.tradeId) === String(tradeId)) return true;
+    }
+    return false;
+  }
+
+  function enqueueOp(op) {
+    if (!op || !op.type || !authUser || !authUser.id) return null;
+    op.id = op.id || ('op_' + uid() + Math.random().toString(36).slice(2, 7));
+    op.userId = String(authUser.id);
+    op.createdAt = op.createdAt || new Date().toISOString();
+
+    if (op.type === 'upsert_trade') {
+      /* Replace a pending upsert in place to preserve dependency order
+         (a new trade's upsert must stay ahead of its comment ops). */
+      for (var i = 0; i < syncQueue.length; i++) {
+        var x = syncQueue[i];
+        if (String(x.userId) === op.userId && x.type === 'upsert_trade' && String(x.tradeId) === String(op.tradeId)) {
+          syncQueue[i] = op;
+          saveSyncQueue();
+          updateSyncPill();
+          return op;
+        }
+      }
+    } else if (op.type === 'delete_trade') {
+      syncQueue = syncQueue.filter(function (x) {
+        if (String(x.userId) !== op.userId) return true;
+        if (String(x.tradeId) !== String(op.tradeId)) return true;
+        if (x.type === 'upsert_trade' || x.type === 'add_comment' || x.type === 'delete_comment') return false;
+        return true;
+      });
+    } else if (op.type === 'delete_comment') {
+      var hadPendingAdd = false;
+      syncQueue = syncQueue.filter(function (x) {
+        if (String(x.userId) === op.userId && x.type === 'add_comment' && x.comment && String(x.comment.id) === String(op.commentId)) {
+          hadPendingAdd = true;
+          return false;
+        }
+        return true;
+      });
+      if (hadPendingAdd) {
+        saveSyncQueue();
+        updateSyncPill();
+        return null;
+      }
+      syncQueue = syncQueue.filter(function (x) {
+        return !(String(x.userId) === op.userId && x.type === 'delete_comment' && String(x.commentId) === String(op.commentId));
+      });
+    }
+
+    syncQueue.push(op);
+    saveSyncQueue();
+    updateSyncPill();
+    return op;
+  }
+
+  function isOfflineNow() {
+    return navigator.onLine === false;
+  }
+
+  function isNetworkError(err) {
+    if (!err) return false;
+    if (navigator.onLine === false) return true;
+    var name = String(err.name || '');
+    if (name === 'AbortError' || name === 'TimeoutError') return true;
+    var msg = String(err.message || err.error_description || err.hint || err);
+    return /Failed to fetch|NetworkError|Load failed|network error|fetch failed|ERR_NETWORK|timeout|timed out|offline/i.test(msg);
+  }
+
+  function canWriteCloud() {
+    return !!cloud && !!authUser && realSession && navigator.onLine !== false;
+  }
+
+  function updateSyncPill() {
+    if (!els.syncPill) return;
+    var pending = pendingCount();
+    var offline = isOfflineNow() || syncDegraded || (!!authUser && !realSession);
+    var text, cls;
+    if (syncing) {
+      text = '\ud83d\udd04 Syncing...';
+      cls = 'syncing';
+    } else if (offline || pending > 0) {
+      text = '\ud83d\udfe0 Offline (' + pending + ' pending)';
+      cls = 'offline';
+    } else {
+      text = '\ud83d\udfe2 Synced';
+      cls = 'synced';
+    }
+    els.syncPill.textContent = text;
+    els.syncPill.className = 'sync-pill ' + cls;
+    els.syncPill.setAttribute('aria-label', text + '. Tap to sync now.');
+    els.syncPill.title = 'Tap to sync now';
+  }
+
+  function restoreCachedSession() {
+    cachedUser = loadCachedUser();
+    if (!cachedUser) return false;
+    authUser = { id: cachedUser.id, email: cachedUser.email, __cached: true };
+    realSession = false;
+    syncDegraded = false;
+    snapshotLoaded = false;
+    loadLocalSnapshot(cachedUser.id);
+    if (els.accountEmail) els.accountEmail.textContent = cachedUser.email || cachedUser.id;
+    enterLoggedIn();
+    if (els.accountPill) els.accountPill.textContent = 'Offline cache';
+    renderAll();
+    updateSyncPill();
+    return true;
+  }
+
+  async function performQueueOp(op) {
+    if (op.type === 'upsert_trade') {
+      var t = normalizeTrade(op.trade);
+      if (!t) return;
+      await dbSaveTrade(t);
+      return;
+    }
+    if (op.type === 'delete_trade') {
+      await dbDeleteTrade(op.tradeId);
+      if (op.screenshotUrl) {
+        try { await deleteScreenshotFile(op.screenshotUrl); } catch (e) {}
+      }
+      return;
+    }
+    if (op.type === 'add_comment') {
+      var c = normalizeComment(op.comment);
+      if (!c) return;
+      await dbAddComment(c.tradeId, c.phase, c.body, { id: c.id, createdAt: c.createdAt });
+      return;
+    }
+    if (op.type === 'delete_comment') {
+      await dbDeleteComment(op.commentId);
+      return;
+    }
+  }
+
+  async function flushSyncQueue(opts) {
+    opts = opts || {};
+    if (syncing) return false;
+    if (!cloud || !authUser || !realSession || isOfflineNow()) {
+      updateSyncPill();
+      if (opts.manual) toast(isOfflineNow() ? 'You are offline - changes will sync when you reconnect' : 'Not connected - changes are saved on this device');
+      return false;
+    }
+    var uidNow = String(authUser.id);
+    if (!queueForCurrentUser().length) {
+      if (opts.manual) {
+        syncing = true;
+        updateSyncPill();
+        var okReload = false;
+        try { okReload = await reloadTrades(); } catch (e) {}
+        syncing = false;
+        updateSyncPill();
+        toast(okReload ? 'Synced' : 'Sync failed - will retry when online', okReload ? 'good' : '');
+      }
+      return true;
+    }
+
+    syncing = true;
+    updateSyncPill();
+    var hadFailure = false;
+    var processedAny = false;
+
+    while (true) {
+      if (!authUser || String(authUser.id) !== uidNow) break;
+      var ops = queueForCurrentUser();
+      if (!ops.length) break;
+      var op = ops[0];
+      try {
+        await performQueueOp(op);
+        syncQueue = syncQueue.filter(function (x) { return String(x.id) !== String(op.id); });
+        saveSyncQueue();
+        processedAny = true;
+      } catch (err) {
+        if (isNetworkError(err)) {
+          hadFailure = true;
+          syncDegraded = true;
+          break;
+        }
+        /* Non-network failure (bad row / RLS): drop it so the queue is not blocked. */
+        syncQueue = syncQueue.filter(function (x) { return String(x.id) !== String(op.id); });
+        saveSyncQueue();
+        toast('Sync skipped a change: ' + errText(err), 'bad');
+      }
+    }
+
+    syncing = false;
+    updateSyncPill();
+
+    if (processedAny && !hadFailure) {
+      var refreshed = false;
+      try { refreshed = await reloadTrades(); } catch (e) {}
+      syncDegraded = !refreshed;
+      toast(refreshed ? (opts.manual || opts.notify ? 'Synced' : 'Pending changes synced') : 'Changes uploaded - refreshing the journal failed; retrying later', refreshed ? 'good' : '');
+      renderAll();
+    } else if (hadFailure && opts.manual) {
+      toast('Sync failed - will retry when online');
+    }
+    return !hadFailure;
+  }
+
+  async function verifyCachedSession(manual) {
+    if (!authUser || !cloud) {
+      updateSyncPill();
+      if (manual) toast('Not connected - changes are saved on this device');
+      return false;
+    }
+    if (realSession) return true;
+    syncing = true;
+    updateSyncPill();
+    var verified = false;
+    var synced = true;
+    try {
+      var res = await withTimeout(cloud.auth.getSession(), AUTH_TIMEOUT_MS);
+      var sess = res && res.data ? res.data.session : null;
+      if (sess && sess.user) {
+        verified = true;
+        syncing = false; /* let handleSession() flush the queue / reload with the real session */
+        synced = (await handleSession(sess)) !== false;
+      }
+    } catch (e) {
+      verified = false;
+      synced = false;
+    }
+    syncing = false;
+    updateSyncPill();
+    if (manual) {
+      if (!verified) toast("Couldn't reach the server to sync - changes are saved on this device", '', 3600);
+      else if (!synced) toast('Sync failed - will retry when online');
+      else toast('Synced', 'good');
+    }
+    return verified && synced;
+  }
+
+  async function resumeAfterOnline() {
+    if (!authUser || !cloud) return;
+    syncDegraded = false;
+    if (!realSession) {
+      await verifyCachedSession(false);
+      return;
+    }
+    if (queueForCurrentUser().length) await flushSyncQueue({ notify: true });
+    else await reloadTrades();
+  }
+
+  async function manualSync() {
+    if (syncing || !authUser) return;
+    if (isOfflineNow()) {
+      updateSyncPill();
+      toast('You are offline - changes will sync when you reconnect');
+      return;
+    }
+    if (!cloud) {
+      updateSyncPill();
+      toast('Not connected - changes are saved on this device');
+      return;
+    }
+    if (!realSession) {
+      /* Cached offline session: tapping the pill retries session verification and then syncs. */
+      await verifyCachedSession(true);
+      return;
+    }
+    if (queueForCurrentUser().length) {
+      await flushSyncQueue({ manual: true });
+      return;
+    }
+    syncing = true;
+    syncDegraded = false;
+    updateSyncPill();
+    var okManual = false;
+    try {
+      okManual = await reloadTrades();
+    } catch (e) {}
+    syncing = false;
+    updateSyncPill();
+    if (okManual) toast('Synced', 'good');
+    else toast('Sync failed - will retry when online');
+  }
+
   /* ---------- auth gate ---------- */
 
   function enterLoggedOut(message) {
@@ -2594,63 +3095,101 @@
     var user = session && session.user ? session.user : null;
 
     if (!user) {
+      /* Never drop an offline cached session unless the user explicitly signed out. */
+      if (cachedUser) {
+        updateSyncPill();
+        return;
+      }
+      realSession = false;
       authUser = null;
+      syncDegraded = false;
       trades = [];
       rebuildCommentsMap([]);
+      snapshotLoaded = false;
       listLoading = false;
       saving = false;
       setSubmitting(false);
       resetForm();
       renderAll();
       enterLoggedOut('');
+      updateSyncPill();
       return;
     }
 
-    var changed = !authUser || authUser.id !== user.id;
+    var changed = !authUser || authUser.id !== user.id || authUser.__cached === true;
+    realSession = true;
+    if (changed) syncDegraded = false;
     authUser = user;
+    saveCachedUser({ id: user.id, email: user.email || '' });
     if (els.accountEmail) els.accountEmail.textContent = user.email || user.id;
     enterLoggedIn();
-    if (changed) await reloadTrades();
+    if (els.accountPill) els.accountPill.textContent = 'Signed in';
+    updateSyncPill();
+    if (changed) {
+      if (queueForCurrentUser().length) return await flushSyncQueue();
+      return await reloadTrades();
+    }
+    return true;
   }
 
   async function reloadTrades() {
-    if (!cloud || !authUser) return;
+    if (!cloud || !authUser) return false;
     var uidAtStart = authUser.id;
-    listLoading = true;
-    renderList();
+    if (!snapshotLoaded) {
+      listLoading = true;
+      renderList();
+    }
     var loaded = null;
     try {
       loaded = await dbGetAllTrades();
     } catch (err) {
-      if (!authUser || authUser.id !== uidAtStart) return;
-      trades = [];
-      rebuildCommentsMap([]);
+      if (!authUser || authUser.id !== uidAtStart) return false;
       listLoading = false;
-      renderAll();
-      toast('Could not load trades: ' + errText(err), 'bad');
-      return;
+      if (isNetworkError(err)) syncDegraded = true;
+      if (snapshotLoaded) {
+        /* Keep the cached/local journal visible; reconcile on next sync. */
+        renderAll();
+      } else {
+        trades = [];
+        rebuildCommentsMap([]);
+        renderAll();
+      }
+      if (!isNetworkError(err)) toast('Could not load trades: ' + errText(err), 'bad');
+      updateSyncPill();
+      return false;
     }
-    if (!authUser || authUser.id !== uidAtStart) return;
+    if (!authUser || authUser.id !== uidAtStart) return false;
+    syncDegraded = false;
     trades = loaded || [];
+    snapshotLoaded = true;
 
     try {
       var commentRows = await dbGetAllComments();
       if (!authUser || authUser.id !== uidAtStart) return;
       rebuildCommentsMap(commentRows);
     } catch (errComments) {
-      if (!authUser || authUser.id !== uidAtStart) return;
-      rebuildCommentsMap([]);
-      toast('Could not load setup comments: ' + errText(errComments), 'bad');
+      if (!authUser || authUser.id !== uidAtStart) return false;
+      if (isNetworkError(errComments)) syncDegraded = true;
+      else {
+        rebuildCommentsMap([]);
+        toast('Could not load setup comments: ' + errText(errComments), 'bad');
+      }
     }
     listLoading = false;
+    if (!syncDegraded) saveLocalSnapshot();
 
     var migrated = 0;
-    try { migrated = await migrateLegacyData(); } catch (e) { migrated = 0; }
+    if (!syncDegraded && navigator.onLine !== false) {
+      try { migrated = await migrateLegacyData(); } catch (e) { migrated = 0; }
+    }
     if (migrated && authUser && authUser.id === uidAtStart) {
       try { trades = await dbGetAllTrades(); } catch (e2) {}
+      saveLocalSnapshot();
       toast('Moved ' + migrated + ' trade' + (migrated === 1 ? '' : 's') + ' from this device into your account', 'good');
     }
     renderAll();
+    updateSyncPill();
+    return !syncDegraded;
   }
 
   async function bootCloud() {
@@ -2658,6 +3197,10 @@
     fillConfigInputs();
 
     if (!cloudReady(cloudConfig)) {
+      if (cachedUser && authUser) {
+        updateSyncPill();
+        return;
+      }
       var msg = isValidProjectUrl(cloudConfig.url)
         ? 'The anon key is still a placeholder. Paste your real anon public key in Connection settings.'
         : 'Add your Supabase project URL and anon public key in Connection settings.';
@@ -2667,6 +3210,10 @@
     }
 
     if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+      if (cachedUser && authUser) {
+        updateSyncPill();
+        return;
+      }
       enterLoggedOut('The Supabase library did not load. Check your internet connection, then reload.');
       return;
     }
@@ -2677,6 +3224,10 @@
       });
     } catch (err) {
       cloud = null;
+      if (cachedUser && authUser) {
+        updateSyncPill();
+        return;
+      }
       enterLoggedOut('Could not start Supabase: ' + errText(err) + '.');
       return;
     }
@@ -2693,11 +3244,40 @@
     });
 
     try {
-      var res = await cloud.auth.getSession();
+      var res = await withTimeout(cloud.auth.getSession(), AUTH_TIMEOUT_MS);
       if (gen !== cloudGen) return;
-      await handleSession(res && res.data ? res.data.session : null);
+      var sess = res && res.data ? res.data.session : null;
+      if (sess && sess.user) {
+        await handleSession(sess);
+      } else if (cachedUser) {
+        if (isOfflineNow()) {
+          /* Offline launch: stay unlocked from the cached session. */
+          updateSyncPill();
+        } else {
+          /* Online but Supabase returned no valid session: show the login gate. */
+          realSession = false;
+          authUser = null;
+          session = null;
+          trades = [];
+          rebuildCommentsMap([]);
+          snapshotLoaded = false;
+          renderAll();
+          updateSyncPill();
+          enterLoggedOut('');
+        }
+      } else {
+        await handleSession(null);
+      }
     } catch (err) {
       if (gen !== cloudGen) return;
+      if (cachedUser && authUser) {
+        /* Auth/network failed or timed out: stay unlocked with cached data. */
+        if (!realSession) {
+          realSession = false;
+          updateSyncPill();
+        }
+        return;
+      }
       enterLoggedOut('Could not read the saved session: ' + errText(err) + '.');
     }
   }
@@ -2705,6 +3285,9 @@
   async function restartCloud() {
     authUser = null;
     session = null;
+    realSession = false;
+    syncDegraded = false;
+    snapshotLoaded = false;
     trades = [];
     rebuildCommentsMap([]);
     listLoading = false;
@@ -2715,6 +3298,7 @@
       try { await old.auth.signOut({ scope: 'local' }); } catch (e) {}
     }
     renderAll();
+    updateSyncPill();
     await bootCloud();
   }
 
@@ -2790,12 +3374,17 @@
 
   async function signOut() {
     closeSettings();
-    if (!cloud) return;
-    listLoading = true;
-    renderList();
-    try { await cloud.auth.signOut(); } catch (e) {}
-    listLoading = false;
+    /* Explicit Sign Out is the only action that clears the cached session. */
+    clearCachedUser();
+    realSession = false;
+    if (cloud) {
+      listLoading = true;
+      renderList();
+      try { await cloud.auth.signOut(); } catch (e) {}
+      listLoading = false;
+    }
     await handleSession(null);
+    updateSyncPill();
     toast('Signed out');
   }
 
@@ -2887,15 +3476,18 @@
     return res.data || [];
   }
 
-  async function dbAddComment(tradeId, phase, body) {
+  async function dbAddComment(tradeId, phase, body, opts) {
     var client = requireClient();
+    opts = opts || {};
     var row = {
+      id: String(opts.id || genUuid()),
       trade_id: tradeId,
       user_id: authUser.id,
       phase: phase === 'after' ? 'after' : 'before',
       body: body
     };
-    var res = await client.from(COMMENTS_TABLE).insert(row).select('*').single();
+    if (opts.createdAt) row.created_at = opts.createdAt;
+    var res = await client.from(COMMENTS_TABLE).upsert(row, { onConflict: 'id' }).select('*').single();
     if (res.error) throw res.error;
     return normalizeComment(res.data);
   }
@@ -3241,6 +3833,11 @@
       toast('That image is larger than ' + prettyBytes(MAX_UPLOAD_BYTES), 'bad');
       return;
     }
+    if (isOfflineNow() || !canWriteCloud()) {
+      toast('Screenshot uploads need an internet connection. Your trade and text notes still save offline.', '', 4800);
+      try { els.screenshotInput.value = ''; } catch (e) {}
+      return;
+    }
     revokeShotPreview();
     formShotFile = file;
     formShotPreview = URL.createObjectURL(file);
@@ -3389,6 +3986,7 @@
             '<strong class="trade-pair">' + esc(t.pair) + '</strong>' +
             '<span class="dir-pill ' + dirCls + '">' + esc(t.dir) + '</span>' +
             '<span class="setup-badge ' + setupClass(t.setup) + '">' + esc(t.setup) + '</span>' +
+            (isTradePending(t.id) ? '<span class="pending-badge">\u23f3 Pending Sync</span>' : '') +
           '</div>' +
           '<strong class="trade-pnl ' + pnlClass(t.pnl) + '">' + esc(money(t.pnl)) + '</strong>' +
         '</div>' +
@@ -3485,6 +4083,7 @@
             '<strong class="trade-pair">' + esc(tr.pair) + '</strong>' +
             '<span class="dir-pill ' + dirCls + '">' + esc(tr.dir) + '</span>' +
             '<span class="setup-badge ' + setupClass(tr.setup) + '">' + esc(tr.setup) + '</span>' +
+            (isTradePending(tr.id) ? '<span class="pending-badge">\u23f3 Pending Sync</span>' : '') +
           '</div>' +
           '<strong class="trade-pnl ' + pnlClass(tr.pnl) + '">' + esc(money(tr.pnl)) + '</strong>' +
         '</div>' +
@@ -3594,6 +4193,7 @@
     renderPairTable();
     renderCalendar();
     renderFormState();
+    updateSyncPill();
   }
   function renderCalendar() {
     if (!els.calGrid) return;
@@ -3939,21 +4539,44 @@
     var removeUrl = shotRemovalUrl;
     var uploadedPath = '';
     var commentError = null;
+    var wroteOffline = false;
+    var commentQueued = false;
+    var trade = null;
+
+    /* Screenshot uploads require the cloud; never let that block an offline save. */
+    if (formShotFile && (isOfflineNow() || !canWriteCloud())) {
+      toast('Screenshot uploads need an internet connection. Saving the trade and text notes without it.', '', 4800);
+      revokeShotPreview();
+      formShotFile = null;
+      try { els.screenshotInput.value = ''; } catch (eShot) {}
+      renderScreenshotPreview();
+    }
 
     saving = true;
     setSubmitting(true);
 
     try {
       if (formShotFile) {
-        var up = await uploadScreenshot(formShotFile);
-        nextUrl = up.url;
-        uploadedPath = up.path;
-        if (previousUrl && previousUrl !== nextUrl && !removeUrl) removeUrl = previousUrl;
+        try {
+          var up = await uploadScreenshot(formShotFile);
+          nextUrl = up.url;
+          uploadedPath = up.path;
+          if (previousUrl && previousUrl !== nextUrl && !removeUrl) removeUrl = previousUrl;
+        } catch (upErr) {
+          if (!isNetworkError(upErr)) throw upErr;
+          toast('Screenshot upload failed offline. Saving the trade and text notes without the screenshot.', '', 4800);
+          revokeShotPreview();
+          formShotFile = null;
+          try { els.screenshotInput.value = ''; } catch (eShot2) {}
+          renderScreenshotPreview();
+          nextUrl = previousUrl || '';
+          uploadedPath = '';
+        }
       } else if (!nextUrl && previousUrl) {
         removeUrl = removeUrl || previousUrl;
       }
 
-      var trade = {
+      trade = {
         id: wasEditing ? target.id : uid(),
         date: viewDate,
         pair: pair,
@@ -3978,7 +4601,27 @@
         if (Date.parse(trade.createdAt) <= latest) trade.createdAt = new Date(latest + 1).toISOString();
       }
 
-      await dbSaveTrade(trade);
+      if (canWriteCloud()) {
+        try {
+          await dbSaveTrade(trade);
+        } catch (errDb) {
+          if (isNetworkError(errDb)) {
+            wroteOffline = true;
+          } else {
+            if (uploadedPath) await deleteScreenshotPath(uploadedPath);
+            saving = false;
+            setSubmitting(false);
+            showFormError('Could not save the trade: ' + errText(errDb) + '.');
+            return;
+          }
+        }
+      } else {
+        wroteOffline = true;
+      }
+
+      if (wroteOffline) {
+        enqueueOp({ type: 'upsert_trade', tradeId: trade.id, trade: trade });
+      }
 
       if (wasEditing) {
         var idx = trades.indexOf(target);
@@ -3989,30 +4632,48 @@
       }
 
       if (!wasEditing && beforeComment) {
-        try {
-          var savedComment = await dbAddComment(trade.id, 'before', beforeComment);
-          if (savedComment) {
-            addCommentToState(savedComment);
-          } else {
-            var freshComments = await dbGetAllComments();
-            rebuildCommentsMap(freshComments);
+        var makeLocalComment = function () {
+          return { id: genUuid(), tradeId: trade.id, phase: 'before', body: beforeComment, createdAt: now };
+        };
+        if (canWriteCloud() && !wroteOffline) {
+          try {
+            var savedComment = await dbAddComment(trade.id, 'before', beforeComment);
+            if (savedComment) {
+              addCommentToState(savedComment);
+            } else {
+              var freshComments = await dbGetAllComments();
+              rebuildCommentsMap(freshComments);
+            }
+          } catch (errComment) {
+            if (isNetworkError(errComment)) {
+              var localComment = makeLocalComment();
+              addCommentToState(localComment);
+              enqueueOp({ type: 'add_comment', tradeId: trade.id, comment: localComment });
+              commentQueued = true;
+            } else {
+              commentError = errComment;
+            }
           }
-        } catch (errComment) {
-          commentError = errComment;
+        } else {
+          var queuedComment = makeLocalComment();
+          addCommentToState(queuedComment);
+          enqueueOp({ type: 'add_comment', tradeId: trade.id, comment: queuedComment });
+          commentQueued = true;
         }
       }
-    } catch (errDb) {
+      saveLocalSnapshot();
+    } catch (errDb2) {
       if (uploadedPath) await deleteScreenshotPath(uploadedPath);
       saving = false;
       setSubmitting(false);
-      showFormError('Could not save the trade: ' + errText(errDb) + '.');
+      showFormError('Could not save the trade: ' + errText(errDb2) + '.');
       return;
     }
 
     saving = false;
     setSubmitting(false);
 
-    if (removeUrl && removeUrl !== nextUrl) await deleteScreenshotFile(removeUrl);
+    if (!wroteOffline && removeUrl && removeUrl !== nextUrl) await deleteScreenshotFile(removeUrl);
 
     if (trade.accountType !== accountMode) {
       accountMode = trade.accountType;
@@ -4025,6 +4686,10 @@
     renderAll();
     if (commentError) {
       toast('Trade saved, but the before-trade comment failed: ' + errText(commentError), 'bad');
+    } else if (wroteOffline) {
+      toast(wasEditing ? 'Trade updated offline - pending sync' : 'Trade saved offline - pending sync', 'good');
+    } else if (commentQueued) {
+      toast('Trade saved - before-trade comment queued for sync', 'good');
     } else {
       toast(wasEditing ? 'Trade updated' : 'Trade saved', 'good');
     }
@@ -4077,12 +4742,23 @@
     if (t.legacyShot) updated.legacyShot = t.legacyShot;
 
     noteSaving = true;
-    try {
-      await dbSaveTrade(updated);
-    } catch (err) {
-      noteSaving = false;
-      toast('Could not save note: ' + errText(err), 'bad');
-      return;
+    var queued = false;
+    if (canWriteCloud()) {
+      try {
+        await dbSaveTrade(updated);
+      } catch (err) {
+        if (isNetworkError(err)) {
+          enqueueOp({ type: 'upsert_trade', tradeId: updated.id, trade: updated });
+          queued = true;
+        } else {
+          noteSaving = false;
+          toast('Could not save note: ' + errText(err), 'bad');
+          return;
+        }
+      }
+    } else {
+      enqueueOp({ type: 'upsert_trade', tradeId: updated.id, trade: updated });
+      queued = true;
     }
     noteSaving = false;
 
@@ -4090,8 +4766,9 @@
     if (idx > -1) trades[idx] = updated;
     else trades.push(updated);
     noteEditingId = null;
+    saveLocalSnapshot();
     renderAll();
-    toast(notes ? 'Note saved' : 'Note cleared', 'good');
+    toast(queued ? 'Note saved offline - pending sync' : (notes ? 'Note saved' : 'Note cleared'), 'good');
   }
 
   async function deleteTrade(id) {
@@ -4100,27 +4777,38 @@
     var msg = 'Delete ' + t.pair + ' ' + t.dir + ' trade (' + money(t.pnl) + ')?\n\nThis cannot be undone.';
     if (!window.confirm(msg)) return;
 
-    listLoading = true;
-    renderList();
-    try {
-      await dbDeleteTrade(id);
-    } catch (err) {
-      listLoading = false;
+    var queued = false;
+    if (canWriteCloud()) {
+      listLoading = true;
       renderList();
-      toast('Could not delete trade: ' + errText(err), 'bad');
-      return;
+      try {
+        await dbDeleteTrade(id);
+      } catch (err) {
+        listLoading = false;
+        if (isNetworkError(err)) {
+          enqueueOp({ type: 'delete_trade', tradeId: id, screenshotUrl: t.screenshotUrl || '' });
+          queued = true;
+        } else {
+          renderList();
+          toast('Could not delete trade: ' + errText(err), 'bad');
+          return;
+        }
+      }
+      listLoading = false;
+      if (!queued && t.screenshotUrl) await deleteScreenshotFile(t.screenshotUrl);
+    } else {
+      enqueueOp({ type: 'delete_trade', tradeId: id, screenshotUrl: t.screenshotUrl || '' });
+      queued = true;
     }
-    listLoading = false;
-
-    if (t.screenshotUrl) await deleteScreenshotFile(t.screenshotUrl);
 
     trades = trades.filter(function (x) { return x.id !== id; });
     delete tradeComments[id];
     if (modalCommentsTradeId === id) closeCommentsModal();
     if (noteEditingId === id) noteEditingId = null;
     if (editingId === id) resetForm();
+    saveLocalSnapshot();
     renderAll();
-    toast('Trade deleted');
+    toast(queued ? 'Trade deleted offline - pending sync' : 'Trade deleted');
   }
   /* ---------- settings ---------- */
 
@@ -4490,22 +5178,52 @@
     setInlineError(els.noteModalError, '');
     noteSaving = true;
     if (els.noteModalSaveBtn) els.noteModalSaveBtn.disabled = true;
-    try {
-      await dbUpdateTradeNotes(t.id, newNotes);
-    } catch (err) {
-      noteSaving = false;
-      if (els.noteModalSaveBtn) els.noteModalSaveBtn.disabled = false;
-      setInlineError(els.noteModalError, 'Could not save note: ' + errText(err) + '.');
-      return;
+    var now = new Date().toISOString();
+    var updated = {
+      id: t.id,
+      date: t.date,
+      pair: t.pair,
+      dir: t.dir,
+      setup: t.setup,
+      rr: t.rr,
+      pnl: t.pnl,
+      notes: newNotes,
+      chartUrl: t.chartUrl || '',
+      screenshotUrl: t.screenshotUrl || '',
+      accountType: tradeAccountType(t),
+      createdAt: t.createdAt,
+      updatedAt: now
+    };
+    if (t.legacyShot) updated.legacyShot = t.legacyShot;
+    var queued = false;
+    if (canWriteCloud()) {
+      try {
+        await dbUpdateTradeNotes(t.id, newNotes);
+      } catch (err) {
+        if (isNetworkError(err)) {
+          enqueueOp({ type: 'upsert_trade', tradeId: updated.id, trade: updated });
+          queued = true;
+        } else {
+          noteSaving = false;
+          if (els.noteModalSaveBtn) els.noteModalSaveBtn.disabled = false;
+          setInlineError(els.noteModalError, 'Could not save note: ' + errText(err) + '.');
+          return;
+        }
+      }
+    } else {
+      enqueueOp({ type: 'upsert_trade', tradeId: updated.id, trade: updated });
+      queued = true;
     }
     noteSaving = false;
     if (els.noteModalSaveBtn) els.noteModalSaveBtn.disabled = false;
-    t.notes = newNotes;
-    t.updatedAt = new Date().toISOString();
+    var idx = trades.indexOf(t);
+    if (idx > -1) trades[idx] = updated;
+    else trades.push(updated);
     if (noteEditingId === t.id) noteEditingId = null;
+    saveLocalSnapshot();
     closeNoteModal();
     renderAll();
-    toast(newNotes ? 'Note saved' : 'Note cleared', 'good');
+    toast(queued ? 'Note saved offline - pending sync' : (newNotes ? 'Note saved' : 'Note cleared'), 'good');
   }
 
   /* ---------- setup comments modal ---------- */
@@ -4613,26 +5331,43 @@
     var tradeId = modalCommentsTradeId;
     commentSaving = true;
     if (els.commentAddBtn) els.commentAddBtn.disabled = true;
-    try {
-      var saved = await dbAddComment(tradeId, commentPhase, body);
-      if (saved) {
-        addCommentToState(saved);
-      } else {
-        var rows = await dbGetAllComments();
-        rebuildCommentsMap(rows);
+    var queued = false;
+    var localComment = null;
+    if (canWriteCloud()) {
+      try {
+        var saved = await dbAddComment(tradeId, commentPhase, body);
+        if (saved) {
+          addCommentToState(saved);
+        } else {
+          var rows = await dbGetAllComments();
+          rebuildCommentsMap(rows);
+        }
+      } catch (err) {
+        if (isNetworkError(err)) {
+          localComment = { id: genUuid(), tradeId: tradeId, phase: commentPhase, body: body, createdAt: new Date().toISOString() };
+          addCommentToState(localComment);
+          enqueueOp({ type: 'add_comment', tradeId: tradeId, comment: localComment });
+          queued = true;
+        } else {
+          commentSaving = false;
+          if (els.commentAddBtn) els.commentAddBtn.disabled = false;
+          setInlineError(els.commentModalError, 'Could not add comment: ' + errText(err) + '.');
+          return;
+        }
       }
-    } catch (err) {
-      commentSaving = false;
-      if (els.commentAddBtn) els.commentAddBtn.disabled = false;
-      setInlineError(els.commentModalError, 'Could not add comment: ' + errText(err) + '.');
-      return;
+    } else {
+      localComment = { id: genUuid(), tradeId: tradeId, phase: commentPhase, body: body, createdAt: new Date().toISOString() };
+      addCommentToState(localComment);
+      enqueueOp({ type: 'add_comment', tradeId: tradeId, comment: localComment });
+      queued = true;
     }
     commentSaving = false;
     if (els.commentAddBtn) els.commentAddBtn.disabled = false;
     if (els.commentInput) els.commentInput.value = '';
+    saveLocalSnapshot();
     renderCommentsModal();
     renderAll();
-    toast('Comment added', 'good');
+    toast(queued ? 'Comment saved offline - pending sync' : 'Comment added', 'good');
   }
 
   async function deleteComment(id) {
@@ -4649,20 +5384,32 @@
     setInlineError(els.commentModalError, '');
     commentSaving = true;
     if (els.commentAddBtn) els.commentAddBtn.disabled = true;
-    try {
-      await dbDeleteComment(target.id);
-    } catch (err) {
-      commentSaving = false;
-      if (els.commentAddBtn) els.commentAddBtn.disabled = false;
-      setInlineError(els.commentModalError, 'Could not delete comment: ' + errText(err) + '.');
-      return;
+    var queued = false;
+    if (canWriteCloud()) {
+      try {
+        await dbDeleteComment(target.id);
+      } catch (err) {
+        if (isNetworkError(err)) {
+          enqueueOp({ type: 'delete_comment', tradeId: tradeId, commentId: target.id });
+          queued = true;
+        } else {
+          commentSaving = false;
+          if (els.commentAddBtn) els.commentAddBtn.disabled = false;
+          setInlineError(els.commentModalError, 'Could not delete comment: ' + errText(err) + '.');
+          return;
+        }
+      }
+    } else {
+      enqueueOp({ type: 'delete_comment', tradeId: tradeId, commentId: target.id });
+      queued = true;
     }
     commentSaving = false;
     if (els.commentAddBtn) els.commentAddBtn.disabled = false;
     removeCommentFromState(tradeId, target.id);
+    saveLocalSnapshot();
     renderCommentsModal();
     renderAll();
-    toast('Comment deleted');
+    toast(queued ? 'Comment deleted offline - pending sync' : 'Comment deleted');
   }
 
   /* ---------- modal helpers / toast ---------- */
@@ -4740,14 +5487,14 @@
     }
   }
 
-  function toast(msg, kind) {
+  function toast(msg, kind, duration) {
     if (!els.toast) return;
     els.toast.textContent = msg;
     els.toast.className = 'toast show' + (kind ? ' ' + kind : '');
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function () {
       els.toast.className = 'toast' + (kind ? ' ' + kind : '');
-    }, 2600);
+    }, duration || 2600);
   }
 
   /* ---------- PWA ---------- */
@@ -4889,15 +5636,10 @@
       host === '[::1]';
     if (!secure) return;
 
-    // A single self-contained HTML file cannot host its own same-origin worker
-    // script. Register a sibling sw.js when one is deployed; skip quietly if not.
-    fetch('sw.js', { method: 'HEAD', cache: 'no-store' }).then(function (res) {
-      if (!res || !res.ok) return;
-      var ct = (res.headers.get('content-type') || '').toLowerCase();
-      if (ct && ct.indexOf('javascript') === -1 && ct.indexOf('ecmascript') === -1) return;
-      return navigator.serviceWorker.register('sw.js').then(function () {
-        if (els.pwaFoot) els.pwaFoot.textContent = 'Offline app shell cached';
-      }).catch(function () {});
+    // Register the sibling sw.js with relative paths so it works on
+    // GitHub Pages project sites such as /trade-journal/.
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).then(function () {
+      if (els.pwaFoot) els.pwaFoot.textContent = 'Trade Journal v3 \u00b7 Offline-ready PWA';
     }).catch(function () {});
   }
 
@@ -4944,6 +5686,7 @@
     els.loginCfgError = $('loginCfgError');
     els.settingsBtn = $('settingsBtn');
     els.accountToggle = $('accountToggle');
+    els.syncPill = $('syncPill');
     els.demoBanner = $('demoBanner');
     els.tabLog = $('tabLog');
     els.tabCal = $('tabCal');
@@ -5061,6 +5804,9 @@
         break;
       case 'account-mode':
         setAccountMode(el.getAttribute('data-mode'));
+        break;
+      case 'sync-now':
+        manualSync();
         break;
       case 'form-account':
         formAccount = el.getAttribute('data-account') === 'demo' ? 'demo' : 'live';
@@ -5360,6 +6106,15 @@
     pnl.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') e.preventDefault();
     });
+
+    window.addEventListener('online', function () {
+      updateSyncPill();
+      resumeAfterOnline();
+    });
+    window.addEventListener('offline', function () {
+      updateSyncPill();
+      toast('Offline - changes are saved on this device and sync when you reconnect', '', 3600);
+    });
   }
 
   async function init() {
@@ -5371,10 +6126,18 @@
     formAccount = accountMode;
     viewDate = todayISO();
     calMonth = viewDate.slice(0, 7);
+    cachedUser = loadCachedUser();
+    loadSyncQueue();
     resetForm();
     bindEvents();
     syncModalOpenState();
-    renderAll();
+    if (cachedUser) {
+      /* Instant startup from the local snapshot; Supabase reconciles in the background. */
+      restoreCachedSession();
+    } else {
+      renderAll();
+      updateSyncPill();
+    }
     if (els.reflectionDate) els.reflectionDate.value = viewDate;
     loadReflectionForDate(viewDate);
     setupPWA();

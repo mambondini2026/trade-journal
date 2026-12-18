@@ -93,9 +93,38 @@ create policy "Users can manage their own trade comments"
   - **Calendar Tab:** Monthly summary strip (`Monthly Net P&L`, `Win Rate`, `Total Trades`, `Green vs. Red Days`) plus an interactive monthly heatmap grid (tapping any day opens that date in the Log tab).
   - **Review Tab:** Third top tab (`Log` | `Calendar` | `Review`) with notes/pair/comment-body keyword search, filter chips (`All`, `With Notes`, `Wins`, `Losses`, `A+`, `A`, `B`, `Needs Post-Review`), and a newest-first trade study feed showing date, pair, direction/setup badges, R:R, color-coded P&L, prominent multi-line notes or a no-notes placeholder, inline Before/After comment previews and badges, a `💬 Pre (n) · Post (m)` summary button, chart thumbnail/link, and the `📝 Note` quick button. `Needs Post-Review` shows only trades with zero `after` comments.
 
-## 3. Guidelines for Future AI Updates
-1. Keep everything inside the single `index.html` file unless explicitly asked to split files.
+## 3. Offline-First Architecture
+- **Service Worker (`sw.js`):** Root-level sibling file registered from `index.html` with relative paths (`navigator.serviceWorker.register('./sw.js', { scope: './' })`) so it works on GitHub Pages project sites such as `/trade-journal/`.
+  - `CACHE_NAME = 'trade-journal-v1'` (bump it when the shell/cache strategy changes).
+  - **Install** pre-caches the app shell (`./`, `./index.html`), optional assets (`./manifest.json`, `./icon-192.png`, `./icon-512.png` — ignored when absent, since the manifest/icons are generated at runtime), and the `@supabase/supabase-js@2` CDN script (opaque `no-cors` cache).
+  - **Fetch strategy:** `./index.html` and navigations use **network-first with cache fallback** (online updates deploy immediately, offline opens the cached shell); the Supabase CDN script and other static assets use **cache-first**. Supabase API/Auth/Storage traffic (`*.supabase.co`) is never intercepted.
+  - **Activate** deletes all old `trade-journal-*` caches and calls `clients.claim()`; `skipWaiting()` on install.
+- **`localStorage` Keys:**
+  - `trade_journal_cached_user_v1` — lightweight cached session profile `{ id, email }`. Saved on every successful login/session refresh. Used to unlock the journal instantly when offline or when Supabase auth/network fails or times out (`AUTH_TIMEOUT_MS = 5000`). **Cleared only when the user explicitly taps Sign Out.**
+  - `trade_journal_cache_trades_v1` — latest `trades` snapshot `{ userId, updatedAt, trades: [...] }`, scoped to `user.id`. Loaded on startup so Log, Calendar and Review render instantly before Supabase responds.
+  - `trade_journal_cache_comments_v1` — latest `trade_comments` snapshot `{ userId, updatedAt, comments: [...] }`, scoped to `user.id`.
+  - `trade_journal_sync_queue_v1` — persistent offline mutation queue (array of ops). Each op carries `id`, `type`, `userId`, `tradeId`, `createdAt` and payload.
+- **Offline Startup & Auth Bypass:**
+  - On load, if `trade_journal_cached_user_v1` exists, the journal unlocks immediately from the local snapshot (`restoreCachedSession`) and the header pill shows `🟠 Offline (X pending)` until Supabase verifies the real session.
+  - If `navigator.onLine === false`, or `getSession()` fails/times out, the cached user stays signed in and all tabs work from cached data. If Supabase later confirms a valid session (via auth state change, the `online` event, or a manual pill tap), the cached profile refreshes and the queue/data reconcile.
+  - When online with a valid session, the session is verified, the cached profile refreshed, and data re-fetched from Supabase to reconcile state (pending queue is flushed first if present). If that refresh fails while the browser still reports online, `syncDegraded` keeps the pill honest (`🟠 Offline (0 pending)`) until a refresh succeeds.
+- **Sync Queue Operation Types:**
+  - `upsert_trade` — create/edit trade, or note edits. Coalesced in place by `tradeId` so a trade's upsert stays ahead of its comment ops.
+  - `delete_trade` — deletes the row on sync and cleans up the storage screenshot if it had one; supersedes pending ops for that trade.
+  - `add_comment` — inserts a `trade_comments` row with a client-generated UUID (`genUuid()`) and original timestamp; idempotent `upsert` on sync.
+  - `delete_comment` — deletes the comment; if the comment only exists as a pending `add_comment`, that op is simply dropped.
+- **Offline Mutation Behaviour:**
+  - All creates/edits/deletes (trades, quick notes, inline notes, before/after setup comments) update local state immediately, persist the local snapshot, enqueue an op, and show a subtle `⏳ Pending Sync` badge on the trade card (both Log and Review cards check `isTradePending(tradeId)`).
+  - A Supabase write that fails due to a network error is treated like an offline write (local save + enqueue) instead of failing the save.
+  - **Screenshots offline:** selecting an image while offline/cached-mode shows a notice that full-res cloud screenshot uploads need an internet connection and skips the attach; the trade and text notes still save. If connectivity drops during upload, the trade saves without the new screenshot and the failure is surfaced via toast.
+  - **Sync Status Pill (`#syncPill`, header):** `🟢 Synced`, `🟠 Offline (X pending)`, or `🔄 Syncing...`. Tapping it triggers `manualSync()`: from a cached offline session it first retries session verification (`verifyCachedSession`), then flushes pending ops and reconciles from Supabase; tapping while truly offline shows a toast that changes will sync on reconnect.
+  - **Automatic Sync:** `window` `online` event calls `resumeAfterOnline()` → verifies the cached session if needed, then flushes the queue (`flushSyncQueue`) and re-fetches fresh `trades` and `trade_comments` via `reloadTrades()` to reconcile; `offline` event updates the pill and toasts. A queued change that fails with a non-network error is dropped with a toast so it cannot block the queue.
+  - Signing out clears `trade_journal_cached_user_v1` and locks the journal; queued ops/caches remain keyed by `userId` so they only apply to the same account on next login.
+
+## 4. Guidelines for Future AI Updates
+1. Keep the app logic inside the single `index.html` file; the only sibling app file is `sw.js` (and `CONTEXT.md`).
 2. Preserve all existing Supabase credentials, table column names, RLS policies, and backwards compatibility with existing trade rows.
 3. Escape all user-entered text before rendering HTML to prevent XSS.
 4. After editing `index.html`, remind the user to test locally and push changes to `origin main` on GitHub so GitHub Pages updates automatically.
 5. Any future trade schema change must be reflected in `rowToTrade()` / `tradeToRow()` and the SQL comments in `index.html`; keep `trade_comments` embedded in the backup/export considerations if comment export is added later.
+6. Any new offline mutation path must update local state, save the local snapshot (`saveLocalSnapshot()`), and enqueue an op for sync; keep pending badges and the sync pill accurate. Bump `CACHE_NAME` in `sw.js` when the shell asset list or caching strategy changes.
