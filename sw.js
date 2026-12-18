@@ -12,7 +12,7 @@
    Bump CACHE_NAME whenever the shell / cache strategy changes.
    ===================================================================== */
 
-var CACHE_NAME = 'trade-journal-v1';
+var CACHE_NAME = 'trade-journal-v2';
 
 var SCOPE_URL = new URL('./', self.location.href).href;
 var ROOT_URL = SCOPE_URL;
@@ -96,7 +96,7 @@ async function networkFirstShell(req) {
     var cached = await cache.match(SHELL_URL) || await cache.match(ROOT_URL) || await cache.match(req, { ignoreSearch: true });
     if (cached) return cached;
     return new Response(
-      '<!DOCTYPE html><html><body style="font-family:system-ui;background:#0a0e13;color:#e9f0f7;padding:24px"><h2>You are offline</h2><p>Open Trade Journal once while online to cache the app shell.</p></body></html>',
+      '<!DOCTYPE html><html><body style="font-family:system-ui;background:#090d16;color:#f8fafc;padding:24px"><h2>You are offline</h2><p>Open Trade Journal once while online to cache the app shell.</p></body></html>',
       { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
     );
   }
