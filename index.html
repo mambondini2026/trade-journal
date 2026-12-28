@@ -2041,7 +2041,6 @@
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function () {
   'use strict';
@@ -3391,7 +3390,59 @@
     return !syncDegraded;
   }
 
+  /* ---------- Supabase SDK loader (resilient CDN fallbacks) ---------- */
+
+  var SUPABASE_CDN_URLS = [
+    'https://unpkg.com/@supabase/supabase-js@2',
+    'https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2',
+    'https://gcore.jsdelivr.net/npm/@supabase/supabase-js@2'
+  ];
+  var supabaseLoadPromise = null;
+
+  function hasSupabaseClient() {
+    return !!(window.supabase && typeof window.supabase.createClient === 'function');
+  }
+
+  function loadSupabaseScript(url) {
+    return new Promise(function (resolve) {
+      var script = document.createElement('script');
+      var settled = false;
+      var timer = setTimeout(function () { finish(false); }, 8000);
+
+      function finish(ok) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        script.onload = null;
+        script.onerror = null;
+        if (!ok && script.parentNode) script.parentNode.removeChild(script);
+        resolve(ok);
+      }
+
+      script.src = url;
+      script.async = true;
+      script.onload = function () { finish(hasSupabaseClient()); };
+      script.onerror = function () { finish(false); };
+      document.head.appendChild(script);
+    });
+  }
+
+  function ensureSupabaseLibrary() {
+    if (hasSupabaseClient()) return Promise.resolve(true);
+    if (supabaseLoadPromise) return supabaseLoadPromise;
+    supabaseLoadPromise = (async function () {
+      for (var i = 0; i < SUPABASE_CDN_URLS.length; i++) {
+        var loaded = await loadSupabaseScript(SUPABASE_CDN_URLS[i]);
+        if (loaded && hasSupabaseClient()) return true;
+      }
+      supabaseLoadPromise = null;
+      return false;
+    })();
+    return supabaseLoadPromise;
+  }
+
   async function bootCloud() {
+    await ensureSupabaseLibrary();
     cloudConfig = loadCloudConfig();
     fillConfigInputs();
 
@@ -3408,7 +3459,7 @@
       return;
     }
 
-    if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+    if (!hasSupabaseClient()) {
       if (cachedUser && authUser) {
         updateSyncPill();
         return;

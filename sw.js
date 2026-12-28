@@ -12,19 +12,25 @@
    Bump CACHE_NAME whenever the shell / cache strategy changes.
    ===================================================================== */
 
-var CACHE_NAME = 'trade-journal-v2';
+var CACHE_NAME = 'trade-journal-v3';
 
 var SCOPE_URL = new URL('./', self.location.href).href;
 var ROOT_URL = SCOPE_URL;
 var SHELL_URL = new URL('./index.html', SCOPE_URL).href;
-var SUPABASE_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+var SUPABASE_CDNS = [
+  'https://unpkg.com/@supabase/supabase-js@2',
+  'https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2',
+  'https://gcore.jsdelivr.net/npm/@supabase/supabase-js@2'
+];
 
 /* Optional shell assets: cached when present, ignored when absent. */
 var OPTIONAL_ASSETS = ['./manifest.json', './icon-192.png', './icon-512.png'];
 
 function fetchAndCache(cache, url, options) {
   return fetch(url, options || { cache: 'reload' }).then(function (res) {
-    if (res && (res.ok || res.type === 'opaque')) return cache.put(url, res.clone()).then(function () { return res; });
+    if (res && res.ok) {
+      return cache.put(url, res.clone()).then(function () { return res; }, function () { return res; });
+    }
     return res;
   }).catch(function () { return null; });
 }
@@ -44,8 +50,11 @@ self.addEventListener('install', function (event) {
       return fetchAndCache(cache, url, { cache: 'reload' });
     }));
 
-    /* Cross-origin Supabase SDK (opaque response is fine for <script>). */
-    await fetchAndCache(cache, SUPABASE_CDN, { mode: 'no-cors', cache: 'reload' });
+    /* Cross-origin Supabase SDK: cache only a healthy response from the first reachable CDN. */
+    for (var i = 0; i < SUPABASE_CDNS.length; i++) {
+      var sdk = await fetchAndCache(cache, SUPABASE_CDNS[i], { mode: 'cors', cache: 'reload' });
+      if (sdk && sdk.ok) break;
+    }
 
     await self.skipWaiting();
   })());
@@ -106,9 +115,13 @@ async function cacheFirst(req) {
   var cache = await caches.open(CACHE_NAME);
   var cached = await cache.match(req, { ignoreVary: true });
   if (cached) return cached;
+  var crossOrigin = false;
+  try { crossOrigin = new URL(req.url).origin !== self.location.origin; } catch (e) {}
   try {
-    var fresh = await fetch(req);
-    if (fresh && (fresh.ok || fresh.type === 'opaque')) {
+    var fresh = crossOrigin
+      ? await fetch(req.url, { mode: 'cors', cache: 'no-cache' })
+      : await fetch(req);
+    if (fresh && fresh.ok) {
       try { await cache.put(req, fresh.clone()); } catch (e) {}
     }
     return fresh;
