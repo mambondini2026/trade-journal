@@ -10,9 +10,31 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Ping Supabase REST API
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          code=$(curl -s -o /dev/null -w "%{http_code}" \
-            "${{ secrets.SUPABASE_URL }}/rest/v1/trades?select=id&limit=1" \
-            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}")
+          set -euo pipefail
+
+          url="$(printf '%s' "${SUPABASE_URL:-}" | tr -d '[:space:]')"
+          while [[ "$url" == */ ]]; do
+            url="${url%/}"
+          done
+          url="${url%/rest/v1}"
+          while [[ "$url" == */ ]]; do
+            url="${url%/}"
+          done
+
+          if [[ ! "$url" =~ ^https?:// ]]; then
+            echo "Invalid SUPABASE_URL (check repository secret)" >&2
+            exit 1
+          fi
+
+          if [[ -z "${SUPABASE_ANON_KEY:-}" ]]; then
+            echo "Missing SUPABASE_ANON_KEY (check repository secret)" >&2
+            exit 1
+          fi
+
+          code=$(curl -sS -o /dev/null -w "%{http_code}" "${url}/rest/v1/trades?select=id&limit=1" -H "apikey: ${SUPABASE_ANON_KEY}")
           echo "HTTP status: $code"
           test "$code" -eq 200 -o "$code" -eq 401 -o "$code" -eq 403
